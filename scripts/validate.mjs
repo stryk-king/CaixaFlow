@@ -27,6 +27,13 @@ const duplicates = ids.filter((id, index) => ids.indexOf(id) !== index);
 if (duplicates.length) errors.push("Duplicate HTML IDs: " + [...new Set(duplicates)].join(", "));
 if (!html.includes('<script src="/auth.js"></script>')) errors.push("Supabase auth client is not loaded");
 if (!html.includes('<script src="/public-registration.js"></script>')) errors.push("Public registration client is not loaded");
+const deployWorkflow = readFileSync(join(root, ".github/workflows/deploy-cloudflare.yml"), "utf8");
+for (const asset of ["index.html", "auth.js", "public-registration.js"]) {
+  if (!deployWorkflow.includes(asset)) errors.push("Cloudflare deployment artifact is missing asset copy for " + asset);
+}
+if (!deployWorkflow.includes("test -s _site/auth.js") || !deployWorkflow.includes("test -s _site/public-registration.js")) {
+  errors.push("Cloudflare deployment must assert that both client scripts are present in _site");
+}
 
 let cursor = 0, scriptCount = 0;
 while ((cursor = html.indexOf("<script>", cursor)) !== -1) {
@@ -62,6 +69,7 @@ for (const required of ['header.alg === "HS256"', 'algorithm !== "ES256" && algo
   if (!auth.includes(required)) errors.push("Supabase auth security check missing: " + required);
 }
 if (auth.includes("user_metadata.role") || auth.includes("claims.user_metadata")) errors.push("Do not grant roles from editable user metadata");
+if (!auth.includes("verifiedUser.id.toLowerCase() !== claims.sub.toLowerCase()")) errors.push("HS256 verification must bind the token subject to the Supabase user response");
 
 const receivables = readFileSync(join(root, "functions/api/receivables.js"), "utf8");
 if (receivables.includes("CF-Access-Jwt-Assertion")) errors.push("Receivables endpoint still trusts Cloudflare Access identity");
@@ -72,6 +80,9 @@ const account = readFileSync(join(root, "functions/api/account.js"), "utf8");
 for (const required of ["seller_invites", "accepted_by_user_id IS NULL", "revoked_at IS NULL", "expires_at >", "INSERT INTO seller_accounts"]) {
   if (!account.includes(required)) errors.push("Seller onboarding protection missing: " + required);
 }
+const browserAuth = readFileSync(join(root, "auth.js"), "utf8");
+const refreshBlock = browserAuth.split("async function refreshAccount()")[1]?.split("async function acceptInvite()")[0] || "";
+if (refreshBlock.includes("caixaflow:auth-changed")) errors.push("Account refresh must not recursively dispatch auth-change events");
 const publicRegistration = readFileSync(join(root, "functions/api/register/[token].js"), "utf8");
 if (!publicRegistration.includes("public_registration_rate_limits")) errors.push("Public registration must use D1 rate limiting");
 if (publicRegistration.includes("FROM receivables") || publicRegistration.includes("amount_minor")) errors.push("Public registration must not expose receivable data");
