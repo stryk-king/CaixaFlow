@@ -1,43 +1,36 @@
-# CaixaFlow security and privacy requirements
+# CaixaFlow security and privacy
 
-## Current status
-The current `index.html` is a local demonstration. It stores demo entries in the browser's localStorage. It is not a production financial application.
+## Current state
 
-Do not enter real customer, payment, banking, tax, or other sensitive information into the current demo.
+The public `index.html` remains a browser-local demo using `localStorage`. Do not enter real customer, payment, banking, tax or other sensitive data. The API Function is a backend foundation only; it is not usable until D1 and Cloudflare Access are configured and the UI is integrated.
 
-## Production security baseline
-- Authentication must be provided by a maintained identity provider or a carefully reviewed authentication implementation.
-- Every business must be represented by a tenant/workspace.
-- Every read and write must be scoped to the authenticated tenant on the server.
-- Never trust a tenant ID supplied by the browser without checking membership server-side.
-- Use parameterized SQL statements.
-- Validate all input on the server, including amount, currency, dates, and identifiers.
-- Store money as integer minor units (centavos/cents), never binary floating point.
-- Keep an immutable audit trail for important financial state changes.
-- Use least-privilege access for administrators and support personnel.
+## Implemented backend controls
+
+- Cloudflare Access JWT signature, issuer, audience, expiry and not-before validation.
+- Fail-closed behavior when identity or D1 configuration is missing.
+- Workspace identity derived server-side from the verified Access subject.
+- Tenant-scoped reads and writes; browser-supplied workspace IDs are not accepted.
+- Parameterized SQL statements and integer minor-unit amounts.
+- Input validation, request-body size cap and same-origin checks for mutations.
+- Audit events for receivable creation and payment status changes.
+- No delete endpoint for financial records.
+
+## Remaining production controls
+
+- Configure a default-deny Cloudflare Access policy for the API route.
+- Configure D1 binding, production variables and apply reviewed migrations.
+- Integrate the authenticated API into the browser interface.
+- Add automated tenant-isolation, authorization, CSRF, API and migration tests.
+- Add rate limiting, monitoring, backup/restore and incident-response procedures.
+- Define retention, export and deletion workflows.
+- Review privacy notice, lawful basis, terms and processors for LGPD.
+- Obtain independent security review before onboarding businesses.
+
+## Design requirements
+
+- Every query and mutation must be scoped to the authenticated workspace.
+- Never trust tenant IDs supplied by the browser.
+- Store money as integer minor units; never use binary floating point in the database.
+- Keep secrets in platform secret storage, never source code or client-side JavaScript.
 - Do not store card data or process payments in the first release.
-- Use HTTPS for all production traffic.
-- Protect state-changing requests against CSRF where cookie-based sessions are used.
-- Rate-limit authentication and sensitive endpoints.
-- Keep secrets in platform secret storage, never in source code or client-side JavaScript.
-- Define backup, restore, retention, and incident-response procedures before production use.
-
-## Privacy / LGPD
-- Collect only data necessary to manage receivables.
-- Explain purpose, legal basis, retention, and user rights in a clear privacy notice.
-- Provide a process for data export and deletion where legally appropriate.
-- Restrict access to personal data and log administrative access.
-- Define a retention policy instead of keeping records indefinitely.
-- Review processors and subprocessors before production.
-- Do not claim LGPD compliance until the operational and legal controls have been reviewed.
-
-## Release blockers
-- [ ] Authentication and account recovery
-- [ ] Tenant isolation tests
-- [ ] Authorization tests for every endpoint
-- [ ] Server-side validation and parameterized queries
-- [ ] Audit log
-- [ ] Backup and restore test
-- [ ] Privacy notice and retention policy
-- [ ] Security review and dependency scanning
-- [ ] Production monitoring and incident response
+- Do not claim LGPD compliance until operational and legal controls have been reviewed.
