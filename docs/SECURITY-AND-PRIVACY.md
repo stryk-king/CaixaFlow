@@ -12,6 +12,8 @@ The Supabase seller-first implementation is in feat/supabase-seller-auth and is 
 - Platform-owner authorization from a server-side PLATFORM_OWNER_USER_ID; no authorization from user-editable metadata.
 - Seller workspace resolution from the authenticated user ID and seller_accounts.
 - High-entropy seller invites stored as SHA-256 hashes, conditional single-use acceptance, expiration and revocation fields.
+- Platform-owner-only seller listing and audited plan/status overrides with a mandatory reason.
+- Seller APIs and public registration require an `active` or `trialing` subscription; new sellers start pending.
 - Seller-scoped customer and receivable APIs; all database queries are constrained by server-resolved workspace ID.
 - Same-origin checks on authenticated mutation endpoints and request-body size limits.
 - Public registration token stored as a hash; endpoint only creates a customer in the linked workspace and does not return receivables or payment data.
