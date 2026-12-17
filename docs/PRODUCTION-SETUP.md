@@ -1,45 +1,67 @@
-# CaixaFlow production setup — required before real data
+# CaixaFlow production setup — Supabase rollout
 
-## Verified infrastructure
+## Existing infrastructure
 
-- Cloudflare Pages project: `caixaflow-35g`.
-- D1 database: `caixaflow-db`.
-- Pages D1 binding: `DB`.
-- Initial schema migration `migrations/0001_initial.sql` was previously applied and verified.
-- Cloudflare Access protection and `ACCESS_ISSUER` / `ACCESS_AUD` variables are configured.
-- The Pages deployment workflow uploads the `functions/` directory.
+- Cloudflare Pages project: caixaflow-35g.
+- Production URL: https://caixaflow-35g.pages.dev.
+- D1 database: caixaflow-db, Pages binding: DB.
+- Migration 0001_initial.sql was previously applied and verified.
+- Cloudflare Access currently protects /api/*. Do not remove it until the replacement rollout is ready.
+- Deploy workflow publishes functions/ through Cloudflare Pages.
 
-## Current application status
+## Feature branch status
 
-The current API still authenticates with Cloudflare Access JWTs. The browser interface still contains a local demo mode. Supabase Auth with Google and email/password is the selected product direction, but it is not yet implemented. Keep Cloudflare Access protection in place until Supabase JWT verification, login/signup, platform-owner authorization and seller onboarding have been implemented, tested and deployed.
+The Supabase implementation is in feat/supabase-seller-auth, not yet merged or deployed. It adds server-side token verification, Google OAuth PKCE and email/password UI, platform-owner-only invitations, individual seller workspaces, manual customer create/search by phone, receivables API, seller-specific public registration links and anonymous customer registration with D1 rate limits.
 
-The current API's identity-derived workspace is a useful isolation foundation, but it is not yet the complete seller SaaS model. Do not onboard real sellers or enter real customer/financial data.
+The existing production site remains unchanged until the feature branch is reviewed, configured and merged.
 
-## Data model changes
+## Supabase project configuration
 
-- `migrations/0002_seller_accounts_and_public_registration.sql` has been committed.
-- It adds seller account/subscription metadata, platform-owner-issued seller invitation records, seller-specific public registration links and public registration audit events.
-- **Migration 0002 has not been applied to production D1.** Do not assume the new tables exist until it is deliberately applied and verified.
-- Each seller must own an isolated workspace. Customers and receivables are scoped to that workspace. The same phone number in two seller workspaces must create separate customer records.
-- The platform owner's administrative identity is separate from any seller wallet.
+1. Create or select the Supabase project for CaixaFlow. Copy its project URL and public publishable key (or legacy anon key) from the dashboard.
+2. In Cloudflare Pages caixaflow-35g production environment variables, add:
+   - SUPABASE_URL: project URL, for example https://project-ref.supabase.co.
+   - SUPABASE_PUBLISHABLE_KEY: public publishable key. SUPABASE_ANON_KEY is also supported as a fallback.
+   - PLATFORM_OWNER_USER_ID: the UUID (auth.users.id) of the platform-owner account. Store it as a secret/secure environment variable. Do not use email or editable user metadata for this authorization.
+3. In Supabase Authentication, enable email/password and Google provider. Configure Google's OAuth client credentials in the Supabase dashboard; never commit the client secret.
+4. Add the production URL and any intended preview/custom domains to Supabase's allowed redirect URLs. The app's OAuth callback returns to the same site path.
+5. Create the platform-owner Auth user through the Supabase dashboard, retrieve its exact user UUID and set PLATFORM_OWNER_USER_ID. This user is not provisioned as a seller and has no customer wallet.
 
-## Required implementation before launch
+## D1 migrations
 
-1. Implement Supabase Auth and server-side JWT verification using Supabase's published signing keys. Support Google and email/password. Never trust a user ID or workspace ID supplied by browser code.
-2. Implement platform-owner authorization and invitation acceptance. Invitations must be high-entropy, single-use, expiring and stored only as hashes.
-3. Create a seller workspace and seller account only after a valid invitation is accepted. Ensure one seller maps to one workspace.
-4. Implement seller-only customer and receivable APIs, including manual customer creation and phone search scoped to that seller.
-5. Implement public customer registration using a seller-specific opaque token. Validate inputs, rate-limit requests, prevent enumeration and never return seller data from this endpoint.
-6. Do not implement public receivable lookup by name alone. A name is not an authentication factor and could expose another person's financial information. Customer self-service status lookup requires a separate privacy-preserving verification design.
-7. Select a billing provider and implement signed webhook verification, idempotency, subscription lifecycle, monthly/annual price configuration, annual discount, grace period and cancellation.
-8. Add tenant-isolation, authorization, CSRF, abuse/rate-limit, webhook, migration and API integration tests.
-9. Add tested backup/restore, retention/deletion workflows, monitoring, incident response and LGPD review.
-10. Run an independent security review before production onboarding.
+Migration 0002 and 0003 have not been applied to production. Review and back up the live database, then apply in order:
 
-## Existing API behavior
+- migrations/0002_seller_accounts_and_public_registration.sql
+- migrations/0003_public_registration_rate_limits.sql
 
-The current API's GET/POST/PATCH receivables endpoints remain protected by Cloudflare Access and workspace-scoped D1 queries. The API supports phone-only customer matching within the current workspace, integer minor-unit amounts, BRL/USD, audit events and soft cancellation. These behaviors must be preserved when migrating authentication and adding seller ownership.
+Do not reapply 0001_initial.sql to the existing database. Verify that seller_accounts, seller_invites, public_registration_links, public_registration_events and public_registration_rate_limits exist before deploying the new API.
 
-## Safety and billing
+## Cloudflare Access transition
 
-Do not enable paid products or upgrade plans without explicit approval. Never activate a subscription based on a browser-side status update; use verified billing-provider webhooks or an audited platform-owner action. Do not enter real financial or customer data until the launch blockers above are resolved.
+The Supabase client needs to reach /api/config before login, so an Access login gate in front of all /api/* will block the new authentication flow. After the new code is deployed and the production variables/migrations are in place, change the Access policy for /api/* to bypass the Access interstitial. The API must then rely on its server-side Supabase JWT verification; the public registration route relies on its opaque, unguessable link token and D1 rate limiting. Do not bypass Access before the new API is actually deployed and tested.
+
+Keep any unrelated Cloudflare Access applications/policies intact. Remove old ACCESS_ISSUER / ACCESS_AUD variables only after confirming no other route uses them.
+
+## Rollout test checklist
+
+- [ ] Public /api/config returns only the Supabase URL and public key.
+- [ ] Invalid, expired, wrong-issuer, wrong-audience and forged tokens are rejected.
+- [ ] ES256/RS256 tokens validate against JWKS; HS256 tokens are verified by Supabase Auth.
+- [ ] Platform owner can sign in but receives no seller wallet.
+- [ ] Platform owner can create a seller invite; the token is random, returned once, expiring and single-use.
+- [ ] A seller without a valid invitation cannot create a wallet.
+- [ ] Two seller users receive different workspaces; the same phone in each wallet remains separate.
+- [ ] Seller A cannot read/update Seller B's customers or receivables by guessing IDs.
+- [ ] Manual customer create and phone search work only inside the authenticated seller's wallet.
+- [ ] Public registration creates a customer only in the workspace bound to its token; repeat attempts are limited to five per minute per link/IP.
+- [ ] Public registration never returns receivables, amounts, payment status or other customer records.
+- [ ] Password login, Google PKCE callback, token refresh and sign-out work end-to-end.
+- [ ] Cloudflare Access does not intercept the new API once the migration is live.
+
+## Known items not finished
+
+- Billing provider selection, payment collection, signed webhooks, subscription activation/suspension and annual pricing.
+- QR-code rendering UI for the public customer link (the link itself is generated).
+- Customer debt/status self-service. Public lookup by name alone is intentionally excluded because it could disclose financial information.
+- Automated integration tests against a real D1 preview database, backup/restore verification, monitoring and independent security/LGPD review.
+
+Do not enter real customer or financial data until the rollout tests and remaining safety controls are complete.
