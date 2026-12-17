@@ -75,6 +75,16 @@ function validDate(value) {
   return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
 }
 
+function normalizeContact(body) {
+  const rawEmail = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
+  const rawPhone = typeof body.phone === "string" ? body.phone.trim() : "";
+  const email = rawEmail || null;
+  const phone = rawPhone ? rawPhone.replace(/\\D/g, "") : null;
+  if ((email && (email.length > 254 || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email))) ||
+      (rawPhone && (rawPhone.length > 30 || !phone || phone.length < 8 || phone.length > 20))) return null;
+  return { email, phone };
+}
+
 export async function onRequest(context) {
   const { request, env } = context;
   const method = request.method.toUpperCase();
@@ -101,7 +111,7 @@ export async function onRequest(context) {
 
     if (method === "GET") {
       const result = await env.DB.prepare(
-        `SELECT r.id, c.display_name AS customer, r.description, r.amount_minor,
+        `SELECT r.id, c.display_name AS customer, c.email, c.phone, r.description, r.amount_minor,
                 r.currency, r.due_date, r.status, r.paid_at, r.created_at, r.updated_at
          FROM receivables r
          JOIN customers c ON c.workspace_id = r.workspace_id AND c.id = r.customer_id
@@ -128,21 +138,46 @@ export async function onRequest(context) {
       const amount = body.amount_minor;
       const currency = body.currency;
       const dueDate = body.due_date;
+      const contact = normalizeContact(body);
       if (!customer || customer.length > 160 || description.length > 240 ||
           !Number.isSafeInteger(amount) || amount <= 0 ||
-          !["BRL", "USD"].includes(currency) || !validDate(dueDate)) {
-        return json({ error: "Invalid customer, description, amount, currency, or due date." }, 400);
+          !["BRL", "USD"].includes(currency) || !validDate(dueDate) || !contact) {
+        return json({ error: "Invalid customer, contact details, description, amount, currency, or due date." }, 400);
       }
 
-      const customerId = crypto.randomUUID();
+      let emailMatch = null, phoneMatch = null;
+      if (contact.email) emailMatch = await env.DB.prepare(
+        "SELECT id FROM customers WHERE workspace_id = ? AND lower(email) = ? LIMIT 1"
+      ).bind(workspace.id, contact.email).first();
+      if (contact.phone) phoneMatch = await env.DB.prepare(
+        "SELECT id FROM customers WHERE workspace_id = ? AND phone = ? LIMIT 1"
+      ).bind(workspace.id, contact.phone).first();
+      if (emailMatch && phoneMatch && emailMatch.id !== phoneMatch.id) {
+        return json({ error: "Customer contact details match different profiles. Resolve duplicate customer records first." }, 409);
+      }
+
+      const matched = emailMatch || phoneMatch;
+      const customerId = matched ? matched.id : crypto.randomUUID();
       const receivableId = crypto.randomUUID();
       const auditId = crypto.randomUUID();
-      await env.DB.batch([
-        env.DB.prepare("INSERT INTO customers (id, workspace_id, display_name) VALUES (?, ?, ?)").bind(customerId, workspace.id, customer),
-        env.DB.prepare("INSERT INTO receivables (id, workspace_id, customer_id, description, amount_minor, currency, due_date) VALUES (?, ?, ?, ?, ?, ?, ?)").bind(receivableId, workspace.id, customerId, description, amount, currency, dueDate),
-        env.DB.prepare("INSERT INTO audit_events (id, workspace_id, actor_user_id, entity_type, entity_id, action) VALUES (?, ?, ?, 'receivable', ?, 'created')").bind(auditId, workspace.id, user.id, receivableId),
-      ]);
-      return json({ id: receivableId }, 201);
+      const statements = [];
+      if (matched) {
+        statements.push(env.DB.prepare(
+          "UPDATE customers SET display_name = ?, email = COALESCE(?, email), phone = COALESCE(?, phone), updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id = ? AND workspace_id = ?"
+        ).bind(customer, contact.email, contact.phone, customerId, workspace.id));
+      } else {
+        statements.push(env.DB.prepare(
+          "INSERT INTO customers (id, workspace_id, display_name, email, phone) VALUES (?, ?, ?, ?, ?)"
+        ).bind(customerId, workspace.id, customer, contact.email, contact.phone));
+      }
+      statements.push(env.DB.prepare(
+        "INSERT INTO receivables (id, workspace_id, customer_id, description, amount_minor, currency, due_date) VALUES (?, ?, ?, ?, ?, ?, ?)"
+      ).bind(receivableId, workspace.id, customerId, description, amount, currency, dueDate));
+      statements.push(env.DB.prepare(
+        "INSERT INTO audit_events (id, workspace_id, actor_user_id, entity_type, entity_id, action) VALUES (?, ?, ?, 'receivable', ?, 'created')"
+      ).bind(auditId, workspace.id, user.id, receivableId));
+      await env.DB.batch(statements);
+      return json({ id: receivableId, customer_id: customerId, reused_customer: !!matched }, 201);
     }
 
     if (method === "PATCH") {
@@ -158,13 +193,14 @@ export async function onRequest(context) {
         const amount = body.amount_minor;
         const currency = body.currency;
         const dueDate = body.due_date;
+        const contact = normalizeContact(body);
         if (!customer || customer.length > 160 || !Number.isSafeInteger(amount) || amount <= 0 ||
-            !["BRL", "USD"].includes(currency) || !validDate(dueDate)) {
-          return json({ error: "Invalid customer, amount, currency, or due date." }, 400);
+            !["BRL", "USD"].includes(currency) || !validDate(dueDate) || !contact) {
+          return json({ error: "Invalid customer, contact details, amount, currency, or due date." }, 400);
         }
         const auditId = crypto.randomUUID();
         await env.DB.batch([
-          env.DB.prepare("UPDATE customers SET display_name = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id = ? AND workspace_id = ?").bind(customer, existing.customer_id, workspace.id),
+          env.DB.prepare("UPDATE customers SET display_name = ?, email = ?, phone = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id = ? AND workspace_id = ?").bind(customer, contact.email, contact.phone, existing.customer_id, workspace.id),
           env.DB.prepare("UPDATE receivables SET amount_minor = ?, currency = ?, due_date = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id = ? AND workspace_id = ?").bind(amount, currency, dueDate, id, workspace.id),
           env.DB.prepare("INSERT INTO audit_events (id, workspace_id, actor_user_id, entity_type, entity_id, action) VALUES (?, ?, ?, 'receivable', ?, 'updated')").bind(auditId, workspace.id, user.id, id),
         ]);
