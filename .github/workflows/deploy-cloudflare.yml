@@ -24,7 +24,9 @@ jobs:
           test -s index.html
           mkdir -p _site
           cp index.html _site/index.html
+          if [ -d functions ]; then cp -R functions _site/functions; fi
           if [ -f .nojekyll ]; then cp .nojekyll _site/.nojekyll; fi
+          test -s _site/functions/api/receivables.js
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
