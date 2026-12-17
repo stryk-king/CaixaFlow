@@ -27,6 +27,15 @@ const duplicates = ids.filter((id, index) => ids.indexOf(id) !== index);
 if (duplicates.length) errors.push("Duplicate HTML IDs: " + [...new Set(duplicates)].join(", "));
 if (!html.includes('<script src="/auth.js"></script>')) errors.push("Supabase auth client is not loaded");
 if (!html.includes('<script src="/public-registration.js"></script>')) errors.push("Public registration client is not loaded");
+const htmlIds = new Set([...html.matchAll(/\\bid="([^"]+)"/g)].map((match) => match[1]));
+const authClientSource = readFileSync(join(root, "auth.js"), "utf8");
+for (const match of authClientSource.matchAll(/\\$\\("#([A-Za-z0-9_-]+)"\\)/g)) {
+  if (!htmlIds.has(match[1])) errors.push("Missing HTML element used by auth.js: #" + match[1]);
+}
+const publicClientSource = readFileSync(join(root, "public-registration.js"), "utf8");
+for (const match of publicClientSource.matchAll(/querySelector\\("#([A-Za-z0-9_-]+)"\\)/g)) {
+  if (!htmlIds.has(match[1])) errors.push("Missing HTML element used by public-registration.js: #" + match[1]);
+}
 const deployWorkflow = readFileSync(join(root, ".github/workflows/deploy-cloudflare.yml"), "utf8");
 for (const asset of ["index.html", "auth.js", "public-registration.js"]) {
   if (!deployWorkflow.includes(asset)) errors.push("Cloudflare deployment artifact is missing asset copy for " + asset);
