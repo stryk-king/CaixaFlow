@@ -11,6 +11,7 @@ const base64url = (value) => {
 async function verifyAccessJwt(request, env) {
   const token = request.headers.get("CF-Access-Jwt-Assertion");
   if (!token || !env.ACCESS_ISSUER || !env.ACCESS_AUD) return null;
+  const issuer = String(env.ACCESS_ISSUER).replace(/\/+$/, "");
 
   const parts = token.split(".");
   if (parts.length !== 3) return null;
@@ -22,14 +23,14 @@ async function verifyAccessJwt(request, env) {
   } catch { return null; }
 
   const now = Math.floor(Date.now() / 1000);
-  if (claims.iss !== env.ACCESS_ISSUER || !Array.isArray(claims.aud) ||
-      !claims.aud.includes(env.ACCESS_AUD) || !claims.sub ||
+  const audiences = Array.isArray(claims.aud) ? claims.aud : [claims.aud];
+  if (claims.iss !== issuer || !audiences.includes(env.ACCESS_AUD) || !claims.sub ||
       !Number.isFinite(claims.exp) || claims.exp <= now ||
       (claims.nbf && claims.nbf > now)) return null;
 
   let keys;
   try {
-    const response = await fetch(env.ACCESS_ISSUER.replace(/\/$/, "") + "/cdn-cgi/access/certs", {
+    const response = await fetch(issuer + "/cdn-cgi/access/certs", {
       headers: { "accept": "application/json" },
       cf: { cacheTtl: 300, cacheEverything: true },
     });
@@ -76,16 +77,17 @@ function validDate(value) {
 
 export async function onRequest(context) {
   const { request, env } = context;
+  const method = request.method.toUpperCase();
+
+  // This is only a post-Access redirect. Data endpoints still require a valid JWT.
+  if (method === "GET" && new URL(request.url).searchParams.get("login") === "1") {
+    return Response.redirect(new URL("/", request.url), 302);
+  }
+
   if (!env.DB) return json({ error: "Database binding is not configured." }, 503);
   const user = await verifyAccessJwt(request, env);
   if (!user) return json({ error: "Authentication required." }, 401);
 
-  const method = request.method.toUpperCase();
-  if (method === "GET" && new URL(request.url).searchParams.get("login") === "1") {
-    return new Response("<!doctype html><meta charset=utf-8><title>CaixaFlow</title><p>Login confirmado. Voltando ao CaixaFlow...</p><script>location.replace('/')</script>", {
-      headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" }
-    });
-  }
   if (!["GET", "POST", "PATCH"].includes(method)) {
     return json({ error: "Method not allowed." }, 405);
   }
