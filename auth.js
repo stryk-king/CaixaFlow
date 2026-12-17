@@ -32,7 +32,13 @@
     try {
       saveSession(await authRequest("token?grant_type=refresh_token", { refresh_token: session.refresh_token }));
       return session.access_token;
-    } catch { clearSession(); throw new Error("Sua sessão expirou. Entre novamente."); }
+    } catch {
+      clearSession();
+      renderAccount();
+      showStatus("Sua sessão expirou. Entre novamente.", true);
+      window.dispatchEvent(new CustomEvent("caixaflow:auth-changed", { detail: null }));
+      throw new Error("Sua sessão expirou. Entre novamente.");
+    }
   }
   async function appRequest(path, method = "GET", body) {
     const token = await getAccessToken();
