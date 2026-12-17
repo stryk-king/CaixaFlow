@@ -1,29 +1,31 @@
 # CaixaFlow
 
-A receivables tracker prototype for small businesses.
+CaixaFlow is a receivables SaaS for independent sellers.
 
-## Current live experience
+## Product model
 
-The public interface remains a browser-local demonstration. It supports creating and deleting demo receivables, marking and reopening payments, search, status filters, overdue calculation, BRL/USD display without mixing currencies, CSV export, and PT/EN interface text.
+- Sellers are the paying users and have individual logins.
+- Each seller has a private workspace and customer wallet.
+- Customers do not pay and do not have a dashboard login.
+- Customers can register through their seller's public link/QR code by entering name and phone.
+- Sellers can also register customers manually.
+- A seller can search only their own customer wallet by phone.
+- A phone number used by different sellers represents separate customer records.
 
-## Data safety — important
+The platform owner has a separate administrative role. The platform owner's account is not a shared seller wallet.
 
-The public demo stores records in this browser's `localStorage`. It has no active account system, server-side persistence, backup, synchronization or access control. **Do not enter real customer, payment, banking, tax or sensitive financial information.** Browser data may be lost or accessed by someone using the same device/profile. The product does not process payments or send collection messages.
+## Important privacy boundary
 
-## Backend foundation
+Public lookup of receivables by customer name alone is not enabled. Names are not unique and do not prove identity; a name-only lookup could disclose another person's financial information. A privacy-preserving verification method is required before customer self-service debt lookup can be launched.
 
-A fail-closed Cloudflare Pages Function is present at `functions/api/receivables.js`. It validates Cloudflare Access JWTs, derives workspace identity server-side, scopes database queries by workspace, uses parameterized D1 statements and writes audit events. It requires a D1 database binding and Cloudflare Access configuration before it can serve authenticated requests.
+## Backend and deployment status
 
-Follow [the production setup guide](docs/PRODUCTION-SETUP.md). The backend is not yet connected to the browser interface and must not be treated as production-ready.
+The current application still uses a Cloudflare Access JWT in its API and includes a browser-local demo. Supabase Auth (Google and email/password) is the selected replacement direction, but the new authentication flow is not yet implemented. Keep existing Cloudflare Access protection until its replacement has been deployed and tested.
 
-## Development
+D1 migration `0002_seller_accounts_and_public_registration.sql` adds the seller-account, invitation, public registration and subscription data model. It is committed but has **not** been applied to production.
 
-Open `index.html` locally for the demo. Apply the SQL migration only to a deliberately provisioned D1 database after reviewing the production setup guide.
+Read [the production setup guide](docs/PRODUCTION-SETUP.md) and [the product architecture](docs/PRODUCT-ARCHITECTURE.md) before provisioning or applying migrations.
 
-## Remaining launch blockers
+## Safety
 
-- Provision D1 and bind it as `DB`.
-- Configure a default-deny Cloudflare Access application for `/api/*` and set the issuer/audience variables.
-- Connect the UI to the API; remove demo persistence from authenticated production mode.
-- Add integration, tenant-isolation, authorization, CSRF and backup/restore tests.
-- Complete LGPD/privacy, retention, monitoring and independent security reviews.
+Do not enter real customer, payment, banking, tax or sensitive financial data until authentication, tenant isolation, public endpoint protections, backup/restore, monitoring and LGPD review are complete.
