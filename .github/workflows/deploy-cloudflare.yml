@@ -42,16 +42,26 @@ jobs:
         run: |
           set -euo pipefail
           api="https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}/pages/projects"
-          projects="$(curl --fail-with-body --silent --show-error \
-            -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" \
-            "${api}")"
-          if echo "${projects}" | jq -e --arg name "${PROJECT_NAME}" '.result[] | select(.name == $name)' >/dev/null; then
+          response="$(curl --silent --show-error --write-out '\n%{http_code}' -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" "${api}")"
+          http_code="${response##*$'\n'}"
+          body="${response%$'\n'*}"
+          if [ "${http_code}" -lt 200 ] || [ "${http_code}" -ge 300 ]; then
+            echo "Cloudflare Pages API returned HTTP ${http_code}:"
+            echo "${body}" | jq -c '{success, errors, messages}' 2>/dev/null || echo "${body}"
+            exit 1
+          fi
+          if echo "${body}" | jq -e --arg name "${PROJECT_NAME}" '.result[] | select(.name == $name)' >/dev/null; then
             echo "Cloudflare Pages project already exists."
           else
-            curl --fail-with-body --silent --show-error -X POST "${api}" \
-              -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" \
-              -H "Content-Type: application/json" \
-              --data "{\"name\":\"\${PROJECT_NAME}\",\"production_branch\":\"main\"}"
+            create_response="$(curl --silent --show-error --write-out '\n%{http_code}' -X POST "${api}" -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" -H "Content-Type: application/json" --data "{\\"name\\":\\"\${PROJECT_NAME}\\",\\"production_branch\\":\\"main\\"}")"
+            create_code="${create_response##*$'\n'}"
+            create_body="${create_response%$'\n'*}"
+            if [ "${create_code}" -lt 200 ] || [ "${create_code}" -ge 300 ]; then
+              echo "Cloudflare Pages project creation returned HTTP ${create_code}:"
+              echo "${create_body}" | jq -c '{success, errors, messages}' 2>/dev/null || echo "${create_body}"
+              exit 1
+            fi
+            echo "Cloudflare Pages project created."
           fi
 
       - name: Deploy to Cloudflare Pages
