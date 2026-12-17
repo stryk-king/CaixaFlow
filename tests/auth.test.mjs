@@ -30,6 +30,15 @@ async function ecdsaToken(keyPair, jwk, payload) {
   return unsigned + "." + toBase64Url(new Uint8Array(signature));
 }
 
+async function rsaToken(keyPair, jwk, payload) {
+  const header = { alg: "RS256", typ: "JWT", kid: jwk.kid };
+  const unsigned = encodeJson(header) + "." + encodeJson(payload);
+  const signature = await crypto.subtle.sign(
+    { name: "RSASSA-PKCS1-v1_5" }, keyPair.privateKey, encoder.encode(unsigned)
+  );
+  return unsigned + "." + toBase64Url(new Uint8Array(signature));
+}
+
 async function hmacToken(secret, payload) {
   const key = await crypto.subtle.importKey(
     "raw", secret, { name: "HMAC", hash: "SHA-256" }, false, ["sign"]
@@ -64,6 +73,31 @@ test("verifies ES256 Supabase JWT with the matching published JWK", async () => 
     const token = await ecdsaToken(pair, jwk, claims(issuer));
     const user = await getAuthenticatedUser(request(token), {
       SUPABASE_URL: "https://test-project.supabase.co",
+      SUPABASE_PUBLISHABLE_KEY: "sb_publishable_test_key",
+    });
+    assert.deepEqual(user, { id: UUID, email: null });
+  } finally {
+    globalThis.fetch = previousFetch;
+  }
+});
+
+test("verifies RS256 Supabase JWT with an RSA JWK", async () => {
+  const previousFetch = globalThis.fetch;
+  try {
+    const issuer = "https://rsa-project.supabase.co/auth/v1";
+    const pair = await crypto.subtle.generateKey(
+      { name: "RSASSA-PKCS1-v1_5", modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: "SHA-256" },
+      true, ["sign", "verify"]
+    );
+    const jwk = await crypto.subtle.exportKey("jwk", pair.publicKey);
+    jwk.kid = "rsa-test-key";
+    jwk.alg = "RS256";
+    jwk.use = "sig";
+    jwk.key_ops = ["verify"];
+    globalThis.fetch = async () => new Response(JSON.stringify({ keys: [jwk] }), { status: 200 });
+    const token = await rsaToken(pair, jwk, claims(issuer));
+    const user = await getAuthenticatedUser(request(token), {
+      SUPABASE_URL: "https://rsa-project.supabase.co",
       SUPABASE_PUBLISHABLE_KEY: "sb_publishable_test_key",
     });
     assert.deepEqual(user, { id: UUID, email: null });
