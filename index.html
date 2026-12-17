@@ -38,6 +38,16 @@
       <p class="notice">Gere convites de uso único para novos vendedores. O link expira em 7 dias.</p>
       <button class="btn primary" id="createInviteButton" type="button">Gerar convite de vendedor</button>
       <div id="inviteResultBox" hidden class="authresult" style="margin-top:10px"><input id="inviteResult" readonly aria-label="Link de convite"><button id="copyInviteButton" type="button" class="btn">Copiar</button></div>
+      <div class="authsecondary">
+        <strong>Gerenciar vendedores</strong>
+        <div class="field"><label for="adminChangeReason">Motivo obrigatório para alterações de plano/status</label><input id="adminChangeReason" maxlength="500" placeholder="Ex.: início de período de teste, pagamento confirmado..."></div>
+        <button id="refreshSellersButton" class="btn" type="button">Carregar vendedores</button>
+        <p id="sellerAdminStatus" class="notice" role="status" aria-live="polite"></p>
+        <div class="tablewrap">
+          <table style="min-width:680px"><thead><tr><th>Vendedor / UUID</th><th>Plano</th><th>Status</th><th>Ação</th></tr></thead><tbody id="sellerRows"></tbody></table>
+        </div>
+        <p class="notice">Alterações são gravadas com auditoria. A ativação manual deve corresponder a uma decisão real de administração; ainda não há integração automática com pagamentos.</p>
+      </div>
     </div>
     <div id="sellerTools" hidden class="authsecondary">
       <strong>Clientes da sua carteira</strong>
