@@ -41,6 +41,26 @@ try {
   errors.push("Pages Function JavaScript syntax error: " + error.message);
 }
 
+try {
+  const migration = readFileSync("migrations/0002_seller_accounts_and_public_registration.sql", "utf8");
+  for (const required of [
+    "CREATE TABLE IF NOT EXISTS seller_accounts",
+    "CREATE TABLE IF NOT EXISTS seller_invites",
+    "CREATE TABLE IF NOT EXISTS public_registration_links",
+    "CREATE TABLE IF NOT EXISTS public_registration_events",
+    "idx_customers_workspace_phone",
+    "subscription_status",
+    "billing_subscription_id"
+  ]) {
+    if (!migration.includes(required)) errors.push("Seller migration missing: " + required);
+  }
+  if (!migration.includes("FOREIGN KEY (workspace_id) REFERENCES workspaces(id)")) {
+    errors.push("Seller migration must scope seller data to a workspace");
+  }
+} catch (error) {
+  errors.push("Seller migration validation failed: " + error.message);
+}
+
 if (errors.length) {
   for (const error of errors) console.error("FAIL:", error);
   process.exit(1);
