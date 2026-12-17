@@ -21,6 +21,8 @@ The platform owner is configured with the server-side PLATFORM_OWNER_USER_ID set
 
 - Seller-scoped receivables API and manual customer create/search endpoints are implemented in the feature branch.
 - Seller-specific public registration-link rotation and a public name/phone form are implemented.
+- The platform owner can list sellers and change their plan/status with a mandatory audit reason.
+- Seller APIs and public registration are enabled only for `active` or `trialing` subscriptions; new invitations begin in `pending` state.
 - Anonymous registration uses D1-backed per-link/per-IP rate counters and does not expose receivables.
 - Supabase configuration, migration application, Cloudflare Access policy transition, Google OAuth provider setup and end-to-end production tests are still required.
 - The feature branch is not yet merged or deployed to production. Do not enter real customer or financial data until setup and security review are complete.
