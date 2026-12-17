@@ -3,7 +3,9 @@
   const token = params.get("cadastro");
   if (!token) return;
   const panel = document.querySelector("#publicRegistrationPanel");
-  if (!panel || !/^[a-fA-F0-9]{64}$/.test(token)) {
+  if (!panel) return;
+  if (!/^[a-fA-F0-9]{64}$/.test(token)) {
+    panel.hidden = false;
     document.querySelector("#publicRegistrationStatus").textContent = "Este link de cadastro é inválido.";
     return;
   }
