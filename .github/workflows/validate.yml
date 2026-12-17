@@ -15,6 +15,10 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
       - name: Validate required site files
         shell: bash
         run: |
@@ -23,4 +27,5 @@ jobs:
           grep -qi '<!doctype html' index.html
           grep -qi '<meta name="viewport"' index.html
           grep -qi '<title>' index.html
+          node scripts/validate.mjs
           echo "Static site checks passed."
