@@ -9,7 +9,7 @@ export async function onRequest({ request, env }) {
   if (request.method === "GET") {
     if (isPlatformAdmin(user, env)) return json({ role: "platform_admin", email: user.email });
     try {
-      const seller = await getSellerContext(env.DB, user);
+      const seller = await getSellerContext(env.DB, user, env);
       if (!seller) return json({ role: "unprovisioned", invitation_required: true, email: user.email });
       return json({
         role: "seller",
@@ -30,14 +30,14 @@ export async function onRequest({ request, env }) {
   if (request.method !== "POST") return json({ error: "Method not allowed." }, 405, { allow: "GET, POST" });
   if (!sameOrigin(request)) return json({ error: "Invalid request origin." }, 403);
 
+  if (isPlatformAdmin(user, env)) return json({ role: "platform_admin" });
   let current;
-  try { current = await getSellerContext(env.DB, user); }
+  try { current = await getSellerContext(env.DB, user, env); }
   catch (error) {
     console.error("CaixaFlow seller workspace check failed", error);
     return json({ error: "Could not verify seller workspace." }, 500);
   }
   if (current) return json({ role: "seller", already_provisioned: true });
-  if (isPlatformAdmin(user, env)) return json({ role: "platform_admin" });
 
   const parsed = await readJson(request, 4096);
   if (parsed.error) return json({ error: parsed.error }, parsed.status);
@@ -85,7 +85,7 @@ export async function onRequest({ request, env }) {
       ).bind(auditId, workspaceId, user.id, workspaceId, user.id, workspaceId),
     ]);
     if ((results[0]?.meta?.changes || 0) !== 1 || (results[3]?.meta?.changes || 0) !== 1) {
-      const retry = await getSellerContext(env.DB, user).catch(() => null);
+      const retry = await getSellerContext(env.DB, user, env).catch(() => null);
       if (retry) return json({ role: "seller", already_provisioned: true });
       return json({ error: "Invitation is invalid, expired, revoked, or already used." }, 403);
     }
