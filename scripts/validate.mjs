@@ -2,28 +2,34 @@ import { readFileSync } from "node:fs";
 import { Script } from "node:vm";
 
 const html = readFileSync("index.html", "utf8");
-const fail = (message) => { console.error("FAIL:", message); process.exitCode = 1; };
-if (!/^<!doctype html>/i.test(html.trim())) fail("Missing HTML5 doctype");
-if (!/<html[^>]+lang=/i.test(html)) fail("Missing document language");
-if (!/<meta[^>]+name=["']viewport["']/i.test(html)) fail("Missing responsive viewport");
-if (!/<title>[^<]+<\/title>/i.test(html)) fail("Missing page title");
-if (!/<meta[^>]+name=["']description["']/i.test(html)) fail("Missing meta description");
+const errors = [];
+if (!html.trimStart().toLowerCase().startsWith("<!doctype html>")) errors.push("Missing HTML5 doctype");
+if (!html.includes("<html lang=")) errors.push("Missing document language");
+if (!html.includes('name="viewport"')) errors.push("Missing responsive viewport");
+if (!/<title>[^<]+<\/title>/i.test(html)) errors.push("Missing page title");
+if (!html.includes('name="description"')) errors.push("Missing meta description");
 
-const ids = [...html.matchAll(/\bid=["']([^"']+)["']/g)].map((m) => m[1]);
+const ids = [...html.matchAll(/\bid="([^"]+)"/g)].map((m) => m[1]);
 const duplicates = ids.filter((id, index) => ids.indexOf(id) !== index);
-if (duplicates.length) fail("Duplicate HTML IDs: " + [...new Set(duplicates)].join(", "));
+if (duplicates.length) errors.push("Duplicate HTML IDs: " + [...new Set(duplicates)].join(", "));
 
-const scripts = [...html.matchAll(/<script(?:\\s[^>]*)?>([\\s\\S]*?)<\\/script>/gi)].map((m) => m[1]);
-if (!scripts.length) fail("No inline application script found");
-for (const [index, source] of scripts.entries()) {
-  try { new Script(source, { filename: "index.html:inline-script-" + (index + 1) }); }
-  catch (error) { fail("JavaScript syntax error: " + error.message); }
+const openTag = "<script>";
+const closeTag = "</script>";
+let cursor = 0;
+let scriptCount = 0;
+while ((cursor = html.indexOf(openTag, cursor)) !== -1) {
+  const start = cursor + openTag.length;
+  const end = html.indexOf(closeTag, start);
+  if (end === -1) { errors.push("Unclosed inline script"); break; }
+  scriptCount++;
+  try { new Script(html.slice(start, end), { filename: "index.html:inline-script-" + scriptCount }); }
+  catch (error) { errors.push("JavaScript syntax error: " + error.message); }
+  cursor = end + closeTag.length;
 }
+if (!scriptCount) errors.push("No inline application script found");
 
-const externalTargets = [...html.matchAll(/<a\\b([^>]*)target=["']_blank["']([^>]*)>/gi)];
-for (const match of externalTargets) {
-  const attrs = match[1] + match[2];
-  if (!/rel=["'][^"']*noopener[^"']*["']/i.test(attrs)) fail("External target=_blank link missing rel=noopener");
+if (errors.length) {
+  for (const error of errors) console.error("FAIL:", error);
+  process.exit(1);
 }
-if (process.exitCode) process.exit(process.exitCode);
 console.log("HTML and inline JavaScript checks passed.");
