@@ -144,13 +144,18 @@ export async function onRequest(context) {
       if (!id || !["open", "paid"].includes(status)) return json({ error: "Invalid receivable id or status." }, 400);
       const paidAt = status === "paid" ? new Date().toISOString() : null;
       const auditId = crypto.randomUUID();
-      const result = await env.DB.prepare(
-        "UPDATE receivables SET status = ?, paid_at = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id = ? AND workspace_id = ?"
-      ).bind(status, paidAt, id, workspace.id).run();
-      if (!result.meta?.changes) return json({ error: "Receivable not found." }, 404);
-      await env.DB.prepare(
-        "INSERT INTO audit_events (id, workspace_id, actor_user_id, entity_type, entity_id, action) VALUES (?, ?, ?, 'receivable', ?, ?)"
-      ).bind(auditId, workspace.id, user.id, id, status === "paid" ? "marked_paid" : "reopened").run();
+      const existing = await env.DB.prepare(
+        "SELECT id FROM receivables WHERE id = ? AND workspace_id = ?"
+      ).bind(id, workspace.id).first();
+      if (!existing) return json({ error: "Receivable not found." }, 404);
+      await env.DB.batch([
+        env.DB.prepare(
+          "UPDATE receivables SET status = ?, paid_at = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id = ? AND workspace_id = ?"
+        ).bind(status, paidAt, id, workspace.id),
+        env.DB.prepare(
+          "INSERT INTO audit_events (id, workspace_id, actor_user_id, entity_type, entity_id, action) VALUES (?, ?, ?, 'receivable', ?, ?)"
+        ).bind(auditId, workspace.id, user.id, id, status === "paid" ? "marked_paid" : "reopened"),
+      ]);
       return json({ ok: true });
     }
 
