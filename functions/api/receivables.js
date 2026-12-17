@@ -74,6 +74,12 @@ export async function onRequest({ request, env }) {
           !["BRL", "USD"].includes(currency) || !validDate(dueDate) || phone === undefined) {
         return json({ error: "Invalid customer, phone, amount, currency, or due date." }, 400);
       }
+      if (phone) {
+        const conflict = await env.DB.prepare(
+          "SELECT id FROM customers WHERE workspace_id = ? AND phone = ? AND id <> ? LIMIT 1"
+        ).bind(workspaceId, phone, existing.customer_id).first();
+        if (conflict) return json({ error: "This phone number already belongs to another customer in your wallet." }, 409);
+      }
       const auditId = crypto.randomUUID();
       await env.DB.batch([
         env.DB.prepare("UPDATE customers SET display_name = ?, phone = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id = ? AND workspace_id = ?").bind(customer, phone, existing.customer_id, workspaceId),
