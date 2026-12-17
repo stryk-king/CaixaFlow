@@ -157,7 +157,12 @@
       document.querySelector("#notice").hidden = true; return;
     }
     const incoming = params.get("invite");
-    if (incoming && /^[a-fA-F0-9]{64}$/.test(incoming)) $("#signupInvite").value = incoming;
+    if (incoming && /^[a-fA-F0-9]{64}$/.test(incoming)) {
+      sessionStorage.setItem(INVITE, incoming);
+      $("#signupInvite").value = incoming;
+      params.delete("invite");
+      history.replaceState({}, "", location.pathname + (params.toString() ? "?" + params.toString() : "") + location.hash);
+    }
     if (incoming && /^[a-fA-F0-9]{64}$/.test(incoming)) sessionStorage.setItem(INVITE, incoming);
     readSession();
     $("#loginForm").addEventListener("submit", async e => { e.preventDefault(); try { showStatus("Entrando..."); await passwordLogin(); } catch (error) { showStatus(error.message, true); } });
