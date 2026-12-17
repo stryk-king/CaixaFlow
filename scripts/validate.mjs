@@ -8,7 +8,7 @@ const root = process.cwd();
 const html = readFileSync(join(root, "index.html"), "utf8");
 const requiredFiles = [
   "auth.js", "public-registration.js", "functions/_lib/auth.js",
-  "functions/api/config.js", "functions/api/account.js", "functions/api/admin/invites.js",
+  "functions/api/config.js", "functions/api/account.js", "functions/api/admin/invites.js", "functions/api/admin/sellers.js",
   "functions/api/customers.js", "functions/api/receivables.js",
   "functions/api/registration-link.js", "functions/api/register/[token].js",
   "migrations/0002_seller_accounts_and_public_registration.sql",
@@ -85,6 +85,17 @@ const refreshBlock = browserAuth.split("async function refreshAccount()")[1]?.sp
 if (refreshBlock.includes("caixaflow:auth-changed")) errors.push("Account refresh must not recursively dispatch auth-change events");
 const publicRegistration = readFileSync(join(root, "functions/api/register/[token].js"), "utf8");
 if (!publicRegistration.includes("public_registration_rate_limits")) errors.push("Public registration must use D1 rate limiting");
+if (!publicRegistration.includes("s.subscription_status IN ('active','trialing')")) errors.push("Public customer registration must require an active/trialing seller");
+for (const file of ["functions/api/customers.js", "functions/api/receivables.js", "functions/api/registration-link.js"]) {
+  const source = readFileSync(join(root, file), "utf8");
+  if (!source.includes('["active", "trialing"].includes(seller.account.subscription_status)')) {
+    errors.push("Seller endpoint must enforce active/trialing subscription: " + file);
+  }
+}
+const adminSellers = readFileSync(join(root, "functions/api/admin/sellers.js"), "utf8");
+if (!adminSellers.includes("isPlatformAdmin") || !adminSellers.includes("admin_subscription_override") || !adminSellers.includes("reason")) {
+  errors.push("Admin seller changes must be owner-only and audited with a reason");
+}
 if (publicRegistration.includes("FROM receivables") || publicRegistration.includes("amount_minor")) errors.push("Public registration must not expose receivable data");
 
 const migration2 = readFileSync(join(root, "migrations/0002_seller_accounts_and_public_registration.sql"), "utf8");
