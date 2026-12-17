@@ -1,4 +1,4 @@
-import { json, readJson, sha256Hex, sameOrigin } from "../../../_lib/auth.js";
+import { json, readJson, sha256Hex, sameOrigin } from "../../_lib/auth.js";
 function normalizePhone(value) {
   if (typeof value !== "string") return null;
   const raw = value.trim(), phone = raw.replace(/\D/g, "");
