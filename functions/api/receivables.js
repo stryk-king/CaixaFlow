@@ -88,6 +88,9 @@ export async function onRequest(context) {
 
   try {
     const workspace = await getWorkspace(env.DB, user.id);
+    if (method !== "GET" && !["owner", "admin", "member"].includes(workspace.role)) {
+      return json({ error: "Insufficient workspace permissions." }, 403);
+    }
 
     if (method === "GET") {
       const result = await env.DB.prepare(
@@ -105,7 +108,11 @@ export async function onRequest(context) {
     const contentLength = Number(request.headers.get("Content-Length") || "0");
     if (contentLength > 8192) return json({ error: "Request body too large." }, 413);
     let body;
-    try { body = await request.json(); } catch { return json({ error: "Invalid JSON." }, 400); }
+    try {
+      const raw = await request.text();
+      if (new TextEncoder().encode(raw).byteLength > 8192) return json({ error: "Request body too large." }, 413);
+      body = JSON.parse(raw);
+    } catch { return json({ error: "Invalid JSON." }, 400); }
 
     if (method === "POST") {
       const customer = typeof body.customer === "string" ? body.customer.trim() : "";
