@@ -12,12 +12,12 @@ export async function onRequest({ request, env, params }) {
   if (!/^[a-f0-9]{64}$/.test(token)) return json({ error: "Registration link is invalid." }, 404);
   const tokenHash = await sha256Hex(token);
   const link = await env.DB.prepare(
-    "SELECT l.workspace_id
+    `SELECT l.workspace_id
      FROM public_registration_links l
      JOIN seller_accounts s ON s.workspace_id = l.workspace_id
      WHERE l.token_hash = ? AND l.active = 1
        AND s.subscription_status IN ('active','trialing')
-     LIMIT 1"
+     LIMIT 1`
   ).bind(tokenHash).first();
   if (!link) return json({ error: "Registration link is invalid or inactive." }, 404);
 
