@@ -172,7 +172,7 @@ export async function onRequest(context) {
       }
 
       const status = body.status;
-      if (!["open", "paid"].includes(status)) return json({ error: "Invalid receivable status." }, 400);
+      if (!["open", "paid", "cancelled"].includes(status)) return json({ error: "Invalid receivable status." }, 400);
       const paidAt = status === "paid" ? new Date().toISOString() : null;
       const auditId = crypto.randomUUID();
       await env.DB.batch([
@@ -181,7 +181,7 @@ export async function onRequest(context) {
         ).bind(status, paidAt, id, workspace.id),
         env.DB.prepare(
           "INSERT INTO audit_events (id, workspace_id, actor_user_id, entity_type, entity_id, action) VALUES (?, ?, ?, 'receivable', ?, ?)"
-        ).bind(auditId, workspace.id, user.id, id, status === "paid" ? "marked_paid" : "reopened"),
+        ).bind(auditId, workspace.id, user.id, id, status === "paid" ? "marked_paid" : status === "cancelled" ? "cancelled" : "reopened"),
       ]);
       return json({ ok: true });
     }
