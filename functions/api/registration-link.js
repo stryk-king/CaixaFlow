@@ -7,6 +7,7 @@ export async function onRequest({ request, env }) {
   if (!user) return json({ error: "Authentication required." }, 401);
   const seller = await getSellerContext(env.DB, user, env).catch(() => null);
   if (!seller) return json({ error: "An active seller account is required." }, 403);
+  if (!["active", "trialing"].includes(seller.account.subscription_status)) return json({ error: "A subscription in active or trialing status is required." }, 402);
   if (request.method === "GET") {
     const link = await env.DB.prepare(
       "SELECT active, created_at, rotated_at FROM public_registration_links WHERE workspace_id = ? LIMIT 1"
