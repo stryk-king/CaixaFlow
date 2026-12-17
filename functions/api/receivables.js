@@ -81,6 +81,11 @@ export async function onRequest(context) {
   if (!user) return json({ error: "Authentication required." }, 401);
 
   const method = request.method.toUpperCase();
+  if (method === "GET" && new URL(request.url).searchParams.get("login") === "1") {
+    return new Response("<!doctype html><meta charset=utf-8><title>CaixaFlow</title><p>Login confirmado. Voltando ao CaixaFlow...</p><script>location.replace('/')</script>", {
+      headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" }
+    });
+  }
   if (!["GET", "POST", "PATCH"].includes(method)) {
     return json({ error: "Method not allowed." }, 405);
   }
