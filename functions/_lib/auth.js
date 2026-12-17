@@ -136,7 +136,11 @@ export async function getAuthenticatedUser(request, env) {
   if (!validClaims(claims, issuer)) return null;
 
   try {
-    if (header.alg === "HS256") return await verifyWithAuthServer(config, match[1]);
+    if (header.alg === "HS256") {
+      const verifiedUser = await verifyWithAuthServer(config, match[1]);
+      if (!verifiedUser || verifiedUser.id.toLowerCase() !== claims.sub.toLowerCase()) return null;
+      return verifiedUser;
+    }
     const valid = await verifyAsymmetric(parts, header, issuer);
     if (!valid) return null;
     return { id: claims.sub, email: typeof claims.email === "string" ? claims.email : null };
