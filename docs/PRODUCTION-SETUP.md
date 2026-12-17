@@ -2,20 +2,16 @@
 
 ## Current state
 
-The public Pages site is still a browser-local demo. The API source in `functions/api/receivables.js` is an additional, fail-closed backend foundation; it is **not yet a usable production SaaS**. The browser interface has not been switched to the API. Until the setup below and end-to-end tests are complete, do not enter real customer or financial data.
+The public Pages interface is still a browser-local demo. The D1 database `caixaflow-db` has been created, the `DB` binding has been configured, the initial schema has been applied and verified, and a Cloudflare Access application plus `ACCESS_ISSUER` / `ACCESS_AUD` production variables have been configured by the owner. The API source in `functions/api/receivables.js` remains a fail-closed backend foundation; it is **not yet a usable production SaaS**. The deployment workflow now explicitly copies `functions/` into the Pages upload directory so the Pages Function is included. The browser interface has not yet been switched to the API. Until deployment, authentication, API integration and end-to-end tests are verified, do not enter real customer or financial data.
 
 ## Required Cloudflare resources
 
-1. In Cloudflare, create a D1 database named `caixaflow-db` in the same account as the Pages project.
-2. Apply `migrations/0001_initial.sql` to that database.
-3. Open Workers & Pages → Pages → `caixaflow` → Settings → Bindings.
-4. Add a D1 database binding with variable name `DB` and select `caixaflow-db`. Configure both Production and Preview only if preview data is isolated from production.
-5. Create a Cloudflare Access self-hosted application protecting the exact `caixaflow-35g.pages.dev/api/*` path. Default-deny access and allow only the intended users. Keep the public demo page separate; do not create a public allow-all policy.
-6. In Pages → Settings → Variables and Secrets, set:
-   - `ACCESS_ISSUER`: the exact Access team issuer URL, e.g. `https://<team-name>.cloudflareaccess.com`.
-   - `ACCESS_AUD`: the audience tag for the Access application.
-   Set these for Production. Do not put secrets in Git or browser JavaScript.
-7. Redeploy after adding bindings and variables.
+1. [Completed] Create the D1 database `caixaflow-db` in the same account as the Pages project.
+2. [Completed] Apply `migrations/0001_initial.sql`; the five application tables were verified in D1.
+3. [Completed] Add the D1 binding `DB` to the Pages project.
+4. [Completed] Create a Cloudflare Access self-hosted application for `caixaflow-35g.pages.dev/api/*` with an email allow policy.
+5. [Completed] Configure production variables `ACCESS_ISSUER` and `ACCESS_AUD` in Pages. Their values must remain out of Git and browser JavaScript.
+6. [In progress] Redeploy and verify that the Pages Function is uploaded and that unauthenticated requests are denied.
 
 The Access application must issue JWTs with the configured issuer and audience. The Function validates signature, issuer, audience, expiry and not-before using Cloudflare Access public keys. Missing configuration or identity fails closed.
 
