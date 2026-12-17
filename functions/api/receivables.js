@@ -18,7 +18,7 @@ export async function onRequest({ request, env }) {
   const user = await getAuthenticatedUser(request, env);
   if (!user) return json({ error: "Authentication required." }, 401);
   let seller;
-  try { seller = await getSellerContext(env.DB, user); }
+  try { seller = await getSellerContext(env.DB, user, env); }
   catch (error) { console.error("CaixaFlow seller authorization failed", error); return json({ error: "Could not authorize seller workspace." }, 500); }
   if (!seller) return json({ error: "An active seller account is required." }, 403);
   const workspaceId = seller.workspace.id;
