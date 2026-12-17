@@ -8,24 +8,32 @@ export async function onRequest({ request, env, params }) {
   if (request.method !== "POST") return json({ error: "Method not allowed." }, 405, { allow: "POST" });
   if (!env.DB) return json({ error: "Registration service is unavailable." }, 503);
   if (!sameOrigin(request)) return json({ error: "Invalid request origin." }, 403);
-  if (!env.PUBLIC_REGISTRATION_LIMITER || typeof env.PUBLIC_REGISTRATION_LIMITER.limit !== "function") {
-    return json({ error: "Public registration is not enabled yet." }, 503);
-  }
   const token = typeof params?.token === "string" ? params.token.toLowerCase() : "";
   if (!/^[a-f0-9]{64}$/.test(token)) return json({ error: "Registration link is invalid." }, 404);
   const tokenHash = await sha256Hex(token);
-  const ip = (request.headers.get("CF-Connecting-IP") || "unknown").slice(0, 64);
-  try {
-    const rate = await env.PUBLIC_REGISTRATION_LIMITER.limit({ key: tokenHash + ":" + ip });
-    if (!rate.success) return json({ error: "Muitas tentativas. Tente novamente mais tarde." }, 429);
-  } catch (error) {
-    console.error("CaixaFlow registration rate limiter failed", error);
-    return json({ error: "Public registration is temporarily unavailable." }, 503);
-  }
   const link = await env.DB.prepare(
     "SELECT workspace_id FROM public_registration_links WHERE token_hash = ? AND active = 1 LIMIT 1"
   ).bind(tokenHash).first();
   if (!link) return json({ error: "Registration link is invalid or inactive." }, 404);
+
+  const ip = (request.headers.get("CF-Connecting-IP") || "unknown").slice(0, 64);
+  const rateKey = await sha256Hex(tokenHash + ":" + ip);
+  const windowStart = Math.floor(Date.now() / 60000);
+  try {
+    const rate = await env.DB.prepare(
+      `INSERT INTO public_registration_rate_limits (rate_key, window_start, request_count)
+       VALUES (?, ?, 1)
+       ON CONFLICT(rate_key) DO UPDATE SET
+         request_count = CASE WHEN window_start = ? THEN request_count + 1 ELSE 1 END,
+         window_start = excluded.window_start,
+         updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now')
+       RETURNING request_count`
+    ).bind(rateKey, windowStart, windowStart).first();
+    if (!rate || rate.request_count > 5) return json({ error: "Muitas tentativas. Tente novamente em um minuto." }, 429);
+  } catch (error) {
+    console.error("CaixaFlow registration rate limit failed", error);
+    return json({ error: "Public registration is not initialized yet." }, 503);
+  }
 
   const parsed = await readJson(request, 4096);
   if (parsed.error) return json({ error: parsed.error }, parsed.status);
@@ -34,7 +42,7 @@ export async function onRequest({ request, env, params }) {
   if (!name || name.length > 160 || !phone) return json({ error: "Informe um nome e telefone válidos." }, 400);
 
   try {
-    const customerId = crypto.randomUUID();
+    const newCustomerId = crypto.randomUUID();
     const eventId = await sha256Hex(link.workspace_id + ":" + phone);
     const auditId = crypto.randomUUID();
     await env.DB.batch([
@@ -42,7 +50,7 @@ export async function onRequest({ request, env, params }) {
         `INSERT INTO customers (id, workspace_id, display_name, phone)
          SELECT ?, ?, ?, ?
          WHERE NOT EXISTS (SELECT 1 FROM customers WHERE workspace_id = ? AND phone = ?)`
-      ).bind(customerId, link.workspace_id, name, phone, link.workspace_id, phone),
+      ).bind(newCustomerId, link.workspace_id, name, phone, link.workspace_id, phone),
       env.DB.prepare(
         `INSERT OR IGNORE INTO public_registration_events (id, workspace_id, customer_id)
          SELECT ?, ?, id FROM customers WHERE workspace_id = ? AND phone = ? LIMIT 1`
