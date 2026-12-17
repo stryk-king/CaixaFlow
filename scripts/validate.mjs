@@ -33,7 +33,10 @@ try {
   const normalized = api.replace("export async function onRequest", "async function onRequest");
   new Script(normalized, { filename: "functions/api/receivables.js" });
   if (!api.includes('const audiences = Array.isArray(claims.aud) ? claims.aud : [claims.aud]')) errors.push("Access JWT audience must accept string or array claims");
-  if (api.indexOf('searchParams.get("login") === "1"') > api.indexOf('verifyAccessJwt(request, env)')) errors.push("Access login callback must redirect before API JWT validation");
+  const handlerStart = api.indexOf("export async function onRequest(context)");
+  const callbackAt = api.indexOf('searchParams.get("login") === "1"', handlerStart);
+  const jwtCheckAt = api.indexOf("verifyAccessJwt(request, env)", handlerStart);
+  if (callbackAt === -1 || jwtCheckAt === -1 || callbackAt > jwtCheckAt) errors.push("Access login callback must redirect before API JWT validation");
 } catch (error) {
   errors.push("Pages Function JavaScript syntax error: " + error.message);
 }
