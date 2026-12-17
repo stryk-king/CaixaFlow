@@ -19,7 +19,7 @@ The Access application must issue JWTs with the configured issuer and audience. 
 
 - `GET /api/receivables`: lists up to 500 receivables belonging only to the authenticated identity's workspace.
 - `POST /api/receivables`: creates a customer and receivable. Amount must be integer minor units; currency is BRL or USD.
-- `PATCH /api/receivables`: marks an existing receivable as `paid` or reopens it.
+- `PATCH /api/receivables`: updates an existing receivable, marks it as `paid`, reopens it, or soft-cancels it (`cancelled`). Cancellation preserves the financial record and writes an audit event; it does not hard-delete data.
 - Other methods are rejected. There is no delete endpoint for financial records.
 - Every query is scoped by the workspace derived server-side from the Access subject. A workspace ID supplied by the browser is never trusted.
 - Mutations require same-origin requests and write audit events.
