@@ -19,19 +19,30 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v4
 
-      - name: Prepare static site
-        run: |
-          test -s index.html
-          mkdir -p _site
-          cp index.html _site/index.html
-          if [ -d functions ]; then cp -R functions _site/functions; fi
-          if [ -f .nojekyll ]; then cp .nojekyll _site/.nojekyll; fi
-          test -s _site/functions/api/receivables.js
-
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 22
+
+      - name: Validate application and unit tests before deployment
+        run: |
+          set -euo pipefail
+          node scripts/validate.mjs
+          npm test
+
+      - name: Prepare static site
+        run: |
+          set -euo pipefail
+          test -s index.html
+          mkdir -p _site
+          cp index.html auth.js public-registration.js _site/
+          if [ -d functions ]; then cp -R functions _site/functions; fi
+          if [ -f .nojekyll ]; then cp .nojekyll _site/.nojekyll; fi
+          test -s _site/index.html
+          test -s _site/auth.js
+          test -s _site/public-registration.js
+          test -s _site/functions/api/config.js
+          test -s _site/functions/api/receivables.js
 
       - name: Install Wrangler
         run: npm install --global wrangler

@@ -28,4 +28,5 @@ jobs:
           grep -qi '<meta name="viewport"' index.html
           grep -qi '<title>' index.html
           node scripts/validate.mjs
-          echo "Static site checks passed."
+          npm test
+          echo "Static site and unit tests passed."
