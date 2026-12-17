@@ -1,40 +1,45 @@
 # CaixaFlow production setup — required before real data
 
-## Current state
+## Verified infrastructure
 
-The public Pages interface is still a browser-local demo. The D1 database `caixaflow-db` has been created, the `DB` binding has been configured, the initial schema has been applied and verified, and a Cloudflare Access application plus `ACCESS_ISSUER` / `ACCESS_AUD` production variables have been configured by the owner. The API source in `functions/api/receivables.js` remains a fail-closed backend foundation; it is **not yet a usable production SaaS**. The deployment workflow now explicitly copies `functions/` into the Pages upload directory so the Pages Function is included. The browser interface now attempts to load and mutate receivables through the API after Access authentication; unauthenticated visitors remain in local demo mode. The post-login callback redirects to the app before API JWT validation, and the API still requires a verified Access JWT for all data. Until deployment, authentication, API integration and end-to-end tests are verified, do not enter real customer or financial data.
+- Cloudflare Pages project: `caixaflow-35g`.
+- D1 database: `caixaflow-db`.
+- Pages D1 binding: `DB`.
+- Initial schema migration `migrations/0001_initial.sql` was previously applied and verified.
+- Cloudflare Access protection and `ACCESS_ISSUER` / `ACCESS_AUD` variables are configured.
+- The Pages deployment workflow uploads the `functions/` directory.
 
-## Required Cloudflare resources
+## Current application status
 
-1. [Completed] Create the D1 database `caixaflow-db` in the same account as the Pages project.
-2. [Completed] Apply `migrations/0001_initial.sql`; the five application tables were verified in D1.
-3. [Completed] Add the D1 binding `DB` to the Pages project.
-4. [Completed] Create a Cloudflare Access self-hosted application for `caixaflow-35g.pages.dev/api/*` with an email allow policy.
-5. [Completed] Configure production variables `ACCESS_ISSUER` and `ACCESS_AUD` in Pages. Their values must remain out of Git and browser JavaScript.
-6. [In progress] Redeploy and verify that the Pages Function is uploaded and that unauthenticated requests are denied.
+The current API still authenticates with Cloudflare Access JWTs. The browser interface still contains a local demo mode. Supabase Auth with Google and email/password is the selected product direction, but it is not yet implemented. Keep Cloudflare Access protection in place until Supabase JWT verification, login/signup, platform-owner authorization and seller onboarding have been implemented, tested and deployed.
 
-The Access application must issue JWTs with the configured issuer and audience. The Function validates signature, issuer, audience, expiry and not-before using Cloudflare Access public keys. Missing configuration or identity fails closed.
+The current API's identity-derived workspace is a useful isolation foundation, but it is not yet the complete seller SaaS model. Do not onboard real sellers or enter real customer/financial data.
 
-## API contract
+## Data model changes
 
-- `GET /api/receivables`: lists up to 500 receivables belonging only to the authenticated identity's workspace.
-- `POST /api/receivables`: creates a receivable and reuses an existing customer profile only when the exact normalized phone number matches within the authenticated workspace. Phone numbers are stored as digits only. Without a phone number, a new customer profile is created; names and email addresses are never used to identify a person. Amount must be integer minor units; currency is BRL or USD.
-- `GET /api/receivables` includes the linked customer's phone. `PATCH` with `action: "update"` updates that shared customer profile's name and phone, so changes appear on all receivables linked to the profile.
-- `PATCH /api/receivables`: updates an existing receivable, marks it as `paid`, reopens it, or soft-cancels it (`cancelled`). Cancellation preserves the financial record and writes an audit event; it does not hard-delete data.
-- Other methods are rejected. There is no delete endpoint for financial records.
-- Every query is scoped by the workspace derived server-side from the Access subject. A workspace ID supplied by the browser is never trusted.
-- Mutations require same-origin requests and write audit events.
+- `migrations/0002_seller_accounts_and_public_registration.sql` has been committed.
+- It adds seller account/subscription metadata, platform-owner-issued seller invitation records, seller-specific public registration links and public registration audit events.
+- **Migration 0002 has not been applied to production D1.** Do not assume the new tables exist until it is deliberately applied and verified.
+- Each seller must own an isolated workspace. Customers and receivables are scoped to that workspace. The same phone number in two seller workspaces must create separate customer records.
+- The platform owner's administrative identity is separate from any seller wallet.
 
-## Still required before launch
+## Required implementation before launch
 
-- Verify end-to-end Access login and JWT delivery on the production hostname; verify authenticated GET/POST/PATCH and tenant isolation before real data.
-- Add account onboarding and a reviewed process for inviting additional workspace members.
-- Add rate limiting and abuse monitoring at the edge.
-- Add tenant-isolation, authorization, CSRF, migration and API integration tests.
-- Add a tested backup/restore process, retention and deletion workflows, incident response, and operational monitoring.
-- Review privacy notice, terms, lawful basis and data processor arrangements for LGPD.
-- Perform an independent security review before onboarding customers.
+1. Implement Supabase Auth and server-side JWT verification using Supabase's published signing keys. Support Google and email/password. Never trust a user ID or workspace ID supplied by browser code.
+2. Implement platform-owner authorization and invitation acceptance. Invitations must be high-entropy, single-use, expiring and stored only as hashes.
+3. Create a seller workspace and seller account only after a valid invitation is accepted. Ensure one seller maps to one workspace.
+4. Implement seller-only customer and receivable APIs, including manual customer creation and phone search scoped to that seller.
+5. Implement public customer registration using a seller-specific opaque token. Validate inputs, rate-limit requests, prevent enumeration and never return seller data from this endpoint.
+6. Do not implement public receivable lookup by name alone. A name is not an authentication factor and could expose another person's financial information. Customer self-service status lookup requires a separate privacy-preserving verification design.
+7. Select a billing provider and implement signed webhook verification, idempotency, subscription lifecycle, monthly/annual price configuration, annual discount, grace period and cancellation.
+8. Add tenant-isolation, authorization, CSRF, abuse/rate-limit, webhook, migration and API integration tests.
+9. Add tested backup/restore, retention/deletion workflows, monitoring, incident response and LGPD review.
+10. Run an independent security review before production onboarding.
 
-## Cost and safety
+## Existing API behavior
 
-No paid Cloudflare resources are required by the code itself, but platform quotas and account limits apply. Do not enable paid products or upgrade plans without explicit approval. The API foundation is not a substitute for the release blockers above.
+The current API's GET/POST/PATCH receivables endpoints remain protected by Cloudflare Access and workspace-scoped D1 queries. The API supports phone-only customer matching within the current workspace, integer minor-unit amounts, BRL/USD, audit events and soft cancellation. These behaviors must be preserved when migrating authentication and adding seller ownership.
+
+## Safety and billing
+
+Do not enable paid products or upgrade plans without explicit approval. Never activate a subscription based on a browser-side status update; use verified billing-provider webhooks or an audited platform-owner action. Do not enter real financial or customer data until the launch blockers above are resolved.
