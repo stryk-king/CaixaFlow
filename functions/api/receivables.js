@@ -147,14 +147,34 @@ export async function onRequest(context) {
 
     if (method === "PATCH") {
       const id = typeof body.id === "string" ? body.id : "";
-      const status = body.status;
-      if (!id || !["open", "paid"].includes(status)) return json({ error: "Invalid receivable id or status." }, 400);
-      const paidAt = status === "paid" ? new Date().toISOString() : null;
-      const auditId = crypto.randomUUID();
+      if (!id) return json({ error: "Invalid receivable id." }, 400);
       const existing = await env.DB.prepare(
-        "SELECT id FROM receivables WHERE id = ? AND workspace_id = ?"
+        "SELECT r.id, r.customer_id FROM receivables r WHERE r.id = ? AND r.workspace_id = ?"
       ).bind(id, workspace.id).first();
       if (!existing) return json({ error: "Receivable not found." }, 404);
+
+      if (body.action === "update") {
+        const customer = typeof body.customer === "string" ? body.customer.trim() : "";
+        const amount = body.amount_minor;
+        const currency = body.currency;
+        const dueDate = body.due_date;
+        if (!customer || customer.length > 160 || !Number.isSafeInteger(amount) || amount <= 0 ||
+            !["BRL", "USD"].includes(currency) || !validDate(dueDate)) {
+          return json({ error: "Invalid customer, amount, currency, or due date." }, 400);
+        }
+        const auditId = crypto.randomUUID();
+        await env.DB.batch([
+          env.DB.prepare("UPDATE customers SET display_name = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id = ? AND workspace_id = ?").bind(customer, existing.customer_id, workspace.id),
+          env.DB.prepare("UPDATE receivables SET amount_minor = ?, currency = ?, due_date = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id = ? AND workspace_id = ?").bind(amount, currency, dueDate, id, workspace.id),
+          env.DB.prepare("INSERT INTO audit_events (id, workspace_id, actor_user_id, entity_type, entity_id, action) VALUES (?, ?, ?, 'receivable', ?, 'updated')").bind(auditId, workspace.id, user.id, id),
+        ]);
+        return json({ ok: true });
+      }
+
+      const status = body.status;
+      if (!["open", "paid"].includes(status)) return json({ error: "Invalid receivable status." }, 400);
+      const paidAt = status === "paid" ? new Date().toISOString() : null;
+      const auditId = crypto.randomUUID();
       await env.DB.batch([
         env.DB.prepare(
           "UPDATE receivables SET status = ?, paid_at = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id = ? AND workspace_id = ?"
