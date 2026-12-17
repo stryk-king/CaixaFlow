@@ -63,6 +63,7 @@
     if (account.role === "unprovisioned") {
       const pending = sessionStorage.getItem(INVITE) || "";
       if (pending && !$("#acceptInviteToken").value) $("#acceptInviteToken").value = pending;
+      if (pending && !$("#signupInvite").value) $("#signupInvite").value = pending;
       showStatus("Conta autenticada. Para abrir a carteira de vendedor, aceite um convite válido da plataforma.");
     } else if (account.role === "platform_admin") showStatus("Acesso administrativo confirmado. Esta conta não possui carteira de vendedor.");
     else if (account.role === "seller") showStatus("Carteira individual carregada. Seus clientes e cobranças ficam separados dos demais vendedores.");
@@ -72,7 +73,7 @@
   }
   async function acceptInvite() {
     const token = ($("#acceptInviteToken").value || sessionStorage.getItem(INVITE) || "").trim();
-    const displayName = ($("#sellerDisplayName").value || "").trim();
+    const displayName = ($("#sellerDisplayName").value || $("#signupDisplayName").value || "").trim();
     if (!/^[a-fA-F0-9]{64}$/.test(token)) return showStatus("Informe o código de convite de 64 caracteres enviado pelo administrador.", true);
     try {
       showStatus("Validando convite e criando carteira...");
@@ -156,6 +157,7 @@
       document.querySelector("#notice").hidden = true; return;
     }
     const incoming = params.get("invite");
+    if (incoming && /^[a-fA-F0-9]{64}$/.test(incoming)) $("#signupInvite").value = incoming;
     if (incoming && /^[a-fA-F0-9]{64}$/.test(incoming)) sessionStorage.setItem(INVITE, incoming);
     readSession();
     $("#loginForm").addEventListener("submit", async e => { e.preventDefault(); try { showStatus("Entrando..."); await passwordLogin(); } catch (error) { showStatus(error.message, true); } });
