@@ -47,7 +47,7 @@ A seller can search their wallet by phone. Public customer debt lookup by name a
 
 ## Implementation status
 
-- Supabase authentication and seller-first API/UI are implemented in the feature branch feat/supabase-seller-auth.
+- Supabase authentication, seller-first API/UI, seller subscription gating and audited platform-owner seller controls are implemented in the feature branch feat/supabase-seller-auth.
 - Migration 0002 and 0003 are committed in that branch but have not been applied to production D1.
 - The feature branch has not been merged or deployed. Cloudflare Access still protects /api/*; the production policy must be transitioned to bypass only when the Supabase implementation, configuration and API tests are ready.
 - Production Supabase URL/key, the platform-owner user UUID, Google OAuth provider and redirect URLs still need secure dashboard configuration.
