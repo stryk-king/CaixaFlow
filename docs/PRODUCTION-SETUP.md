@@ -13,7 +13,7 @@
 
 The Supabase implementation is in feat/supabase-seller-auth, not yet merged or deployed. It adds server-side token verification, Google OAuth PKCE and email/password UI, platform-owner-only invitations, individual seller workspaces, manual customer create/search by phone, receivables API, seller-specific public registration links and anonymous customer registration with D1 rate limits.
 
-The existing production site remains unchanged until the feature branch is reviewed, configured and merged.
+The existing production site remains unchanged until the feature branch is reviewed, configured and merged. Seller API access requires an `active` or `trialing` subscription; new sellers default to `pending`. The platform owner can set a manual trial or active status with an audited reason, but this is not a payment integration.
 
 ## Supabase project configuration
 
