@@ -31,7 +31,7 @@ if (!scriptCount) errors.push("No inline application script found");
 try {
   const api = readFileSync("functions/api/receivables.js", "utf8");
   const normalized = api.replace("export async function onRequest", "async function onRequest");
-  new Script(normalized + "\\n", { filename: "functions/api/receivables.js" });
+  new Script(normalized, { filename: "functions/api/receivables.js" });
 } catch (error) {
   errors.push("Pages Function JavaScript syntax error: " + error.message);
 }
