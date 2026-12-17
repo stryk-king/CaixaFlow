@@ -28,6 +28,14 @@ while ((cursor = html.indexOf(openTag, cursor)) !== -1) {
 }
 if (!scriptCount) errors.push("No inline application script found");
 
+try {
+  const api = readFileSync("functions/api/receivables.js", "utf8");
+  const normalized = api.replace("export async function onRequest", "async function onRequest");
+  new Script(normalized + "\\n", { filename: "functions/api/receivables.js" });
+} catch (error) {
+  errors.push("Pages Function JavaScript syntax error: " + error.message);
+}
+
 if (errors.length) {
   for (const error of errors) console.error("FAIL:", error);
   process.exit(1);
