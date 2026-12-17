@@ -30,7 +30,12 @@ export async function onRequest({ request, env }) {
   if (request.method !== "POST") return json({ error: "Method not allowed." }, 405, { allow: "GET, POST" });
   if (!sameOrigin(request)) return json({ error: "Invalid request origin." }, 403);
 
-  const current = await getSellerContext(env.DB, user).catch(() => null);
+  let current;
+  try { current = await getSellerContext(env.DB, user); }
+  catch (error) {
+    console.error("CaixaFlow seller workspace check failed", error);
+    return json({ error: "Could not verify seller workspace." }, 500);
+  }
   if (current) return json({ role: "seller", already_provisioned: true });
   if (isPlatformAdmin(user, env)) return json({ role: "platform_admin" });
 
