@@ -147,6 +147,28 @@
     clearSession(); renderAccount(); showStatus("Você saiu da sua conta.");
     window.dispatchEvent(new CustomEvent("caixaflow:auth-changed", { detail: null }));
   }
+  async function loadSellers() {
+    const status = $("#sellerAdminStatus");
+    status.textContent = "Carregando vendedores...";
+    try {
+      const data = await appRequest("/api/admin/sellers");
+      const escapeHtml = (value) => String(value ?? "").replace(/[&<>"']/g, (char) =>
+        ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[char]));
+      const plans = ["monthly", "annual"];
+      const statuses = ["pending", "trialing", "active", "past_due", "cancelled", "suspended"];
+      $("#sellerRows").innerHTML = (data.sellers || []).map((seller) =>
+        '<tr data-seller="' + escapeHtml(seller.user_id) + '">' +
+        '<td><strong>' + escapeHtml(seller.display_name) + '</strong><br><small>' + escapeHtml(seller.user_id) + '</small></td>' +
+        '<td><select data-plan>' + plans.map((plan) => '<option value="' + plan + '"' + (seller.subscription_plan === plan ? " selected" : "") + '>' + (plan === "monthly" ? "Mensal" : "Anual") + '</option>').join("") + '</select></td>' +
+        '<td><select data-status>' + statuses.map((value) => '<option value="' + value + '"' + (seller.subscription_status === value ? " selected" : "") + '>' + value + '</option>').join("") + '</select></td>' +
+        '<td><button type="button" class="btn" data-save-seller>Salvar</button></td></tr>'
+      ).join("");
+      status.textContent = (data.sellers || []).length + " vendedor(es) carregado(s).";
+    } catch (error) {
+      status.textContent = error.message;
+      $("#sellerRows").innerHTML = "";
+    }
+  }
   async function createInvite() {
     try {
       const data = await appRequest("/api/admin/invites", "POST", { expires_in_days: 7 });
@@ -176,6 +198,33 @@
     $("#acceptInviteButton").addEventListener("click", acceptInvite);
     $("#signOutButton").addEventListener("click", signOut);
     $("#createInviteButton").addEventListener("click", createInvite);
+    $("#refreshSellersButton").addEventListener("click", loadSellers);
+    $("#sellerRows").addEventListener("click", async (event) => {
+      const button = event.target.closest("button[data-save-seller]");
+      if (!button) return;
+      const row = button.closest("tr[data-seller]");
+      if (!row) return;
+      const reason = $("#adminChangeReason").value.trim();
+      if (reason.length < 3) {
+        $("#sellerAdminStatus").textContent = "Informe um motivo para registrar a alteração.";
+        $("#adminChangeReason").focus();
+        return;
+      }
+      button.disabled = true;
+      try {
+        await appRequest("/api/admin/sellers", "PATCH", {
+          user_id: row.dataset.seller,
+          subscription_plan: row.querySelector("[data-plan]").value,
+          subscription_status: row.querySelector("[data-status]").value,
+          reason,
+        });
+        $("#sellerAdminStatus").textContent = "Plano/status atualizados e auditados.";
+        await loadSellers();
+      } catch (error) {
+        $("#sellerAdminStatus").textContent = error.message;
+        button.disabled = false;
+      }
+    });
     $("#customerCreateForm").addEventListener("submit", async (event) => {
       event.preventDefault();
       try {
