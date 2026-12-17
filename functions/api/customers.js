@@ -17,7 +17,7 @@ export async function onRequest({ request, env }) {
     const phone = normalizePhone(new URL(request.url).searchParams.get("phone"));
     if (!phone) return json({ error: "Provide a valid phone number." }, 400);
     const row = await env.DB.prepare("SELECT id, display_name, phone, created_at FROM customers WHERE workspace_id = ? AND phone = ? LIMIT 1").bind(workspaceId, phone).first();
-    return row ? json({ customer: row }) : json({ customer: null }, 404);
+    return json({ customer: row || null });
   }
   const parsed = await readJson(request, 4096);
   if (parsed.error) return json({ error: parsed.error }, parsed.status);
