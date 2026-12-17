@@ -75,14 +75,11 @@ function validDate(value) {
   return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
 }
 
-function normalizeContact(body) {
-  const rawEmail = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
+function normalizePhone(body) {
   const rawPhone = typeof body.phone === "string" ? body.phone.trim() : "";
-  const email = rawEmail || null;
   const phone = rawPhone ? rawPhone.replace(/\D/g, "") : null;
-  if ((email && (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))) ||
-      (rawPhone && (rawPhone.length > 30 || !phone || phone.length < 8 || phone.length > 20))) return null;
-  return { email, phone };
+  if (rawPhone && (rawPhone.length > 30 || !phone || phone.length < 8 || phone.length > 20)) return undefined;
+  return phone;
 }
 
 export async function onRequest(context) {
@@ -138,37 +135,28 @@ export async function onRequest(context) {
       const amount = body.amount_minor;
       const currency = body.currency;
       const dueDate = body.due_date;
-      const contact = normalizeContact(body);
+      const phone = normalizePhone(body);
       if (!customer || customer.length > 160 || description.length > 240 ||
           !Number.isSafeInteger(amount) || amount <= 0 ||
-          !["BRL", "USD"].includes(currency) || !validDate(dueDate) || !contact) {
-        return json({ error: "Invalid customer, contact details, description, amount, currency, or due date." }, 400);
+          !["BRL", "USD"].includes(currency) || !validDate(dueDate) || phone === undefined) {
+        return json({ error: "Invalid customer, phone, description, amount, currency, or due date." }, 400);
       }
 
-      let emailMatch = null, phoneMatch = null;
-      if (contact.email) emailMatch = await env.DB.prepare(
-        "SELECT id FROM customers WHERE workspace_id = ? AND lower(email) = ? LIMIT 1"
-      ).bind(workspace.id, contact.email).first();
-      if (contact.phone) phoneMatch = await env.DB.prepare(
+      const matched = phone ? await env.DB.prepare(
         "SELECT id FROM customers WHERE workspace_id = ? AND phone = ? LIMIT 1"
-      ).bind(workspace.id, contact.phone).first();
-      if (emailMatch && phoneMatch && emailMatch.id !== phoneMatch.id) {
-        return json({ error: "Customer contact details match different profiles. Resolve duplicate customer records first." }, 409);
-      }
-
-      const matched = emailMatch || phoneMatch;
+      ).bind(workspace.id, phone).first() : null;
       const customerId = matched ? matched.id : crypto.randomUUID();
       const receivableId = crypto.randomUUID();
       const auditId = crypto.randomUUID();
       const statements = [];
       if (matched) {
         statements.push(env.DB.prepare(
-          "UPDATE customers SET display_name = ?, email = COALESCE(?, email), phone = COALESCE(?, phone), updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id = ? AND workspace_id = ?"
-        ).bind(customer, contact.email, contact.phone, customerId, workspace.id));
+          "UPDATE customers SET display_name = ?, phone = COALESCE(?, phone), updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id = ? AND workspace_id = ?"
+        ).bind(customer, phone, customerId, workspace.id));
       } else {
         statements.push(env.DB.prepare(
-          "INSERT INTO customers (id, workspace_id, display_name, email, phone) VALUES (?, ?, ?, ?, ?)"
-        ).bind(customerId, workspace.id, customer, contact.email, contact.phone));
+          "INSERT INTO customers (id, workspace_id, display_name, phone) VALUES (?, ?, ?, ?)"
+        ).bind(customerId, workspace.id, customer, phone));
       }
       statements.push(env.DB.prepare(
         "INSERT INTO receivables (id, workspace_id, customer_id, description, amount_minor, currency, due_date) VALUES (?, ?, ?, ?, ?, ?, ?)"
@@ -193,14 +181,14 @@ export async function onRequest(context) {
         const amount = body.amount_minor;
         const currency = body.currency;
         const dueDate = body.due_date;
-        const contact = normalizeContact(body);
+        const phone = normalizePhone(body);
         if (!customer || customer.length > 160 || !Number.isSafeInteger(amount) || amount <= 0 ||
-            !["BRL", "USD"].includes(currency) || !validDate(dueDate) || !contact) {
-          return json({ error: "Invalid customer, contact details, amount, currency, or due date." }, 400);
+            !["BRL", "USD"].includes(currency) || !validDate(dueDate) || phone === undefined) {
+          return json({ error: "Invalid customer, phone, amount, currency, or due date." }, 400);
         }
         const auditId = crypto.randomUUID();
         await env.DB.batch([
-          env.DB.prepare("UPDATE customers SET display_name = ?, email = ?, phone = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id = ? AND workspace_id = ?").bind(customer, contact.email, contact.phone, existing.customer_id, workspace.id),
+          env.DB.prepare("UPDATE customers SET display_name = ?, phone = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id = ? AND workspace_id = ?").bind(customer, phone, existing.customer_id, workspace.id),
           env.DB.prepare("UPDATE receivables SET amount_minor = ?, currency = ?, due_date = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id = ? AND workspace_id = ?").bind(amount, currency, dueDate, id, workspace.id),
           env.DB.prepare("INSERT INTO audit_events (id, workspace_id, actor_user_id, entity_type, entity_id, action) VALUES (?, ?, ?, 'receivable', ?, 'updated')").bind(auditId, workspace.id, user.id, id),
         ]);
