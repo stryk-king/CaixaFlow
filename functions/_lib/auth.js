@@ -151,7 +151,8 @@ export function isPlatformAdmin(user, env) {
     user.id.toLowerCase() === String(env.PLATFORM_OWNER_USER_ID).trim().toLowerCase();
 }
 
-export async function getSellerContext(db, user) {
+export async function getSellerContext(db, user, env) {
+  if (env && isPlatformAdmin(user, env)) return null;
   const account = await db.prepare(
     `SELECT user_id, workspace_id, display_name, subscription_plan, subscription_status,
             current_period_start, current_period_end
