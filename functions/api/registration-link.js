@@ -5,7 +5,7 @@ export async function onRequest({ request, env }) {
   if (request.method === "POST" && !sameOrigin(request)) return json({ error: "Invalid request origin." }, 403);
   const user = await getAuthenticatedUser(request, env);
   if (!user) return json({ error: "Authentication required." }, 401);
-  const seller = await getSellerContext(env.DB, user).catch(() => null);
+  const seller = await getSellerContext(env.DB, user, env).catch(() => null);
   if (!seller) return json({ error: "An active seller account is required." }, 403);
   if (request.method === "GET") {
     const link = await env.DB.prepare(
