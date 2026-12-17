@@ -1,26 +1,31 @@
 # CaixaFlow
 
-A lightweight receivables and payment-follow-up tool for small businesses.
+A lightweight receivables tracker for small businesses.
 
-## Product direction
+## MVP status
 
-- Organize customers and outstanding receivables.
-- Register charges, due dates, amounts, and payment status.
-- Provide a simple cash-flow overview and exportable reports.
-- Support Portuguese and English, with BRL and USD display where relevant.
+The current MVP is a static, browser-local prototype with receivable creation/deletion, paid/unpaid status, search, filters, overdue calculation, BRL/USD display without mixing currencies, CSV export, and Portuguese/English interface toggle.
 
-## Current status
+## Important data limitation
 
-Early-stage project. No production deployment, payment processing, or revenue is claimed. Any sample records used during development must be clearly marked as demo data.
+Records are stored in browser `localStorage`. There is no account system, server database, backup, synchronization, access control, or dedicated security layer. Browser data can be lost or accessed by someone with access to the device/profile. **Do not enter real customer, payment, or sensitive financial information.** This prototype does not process payments or send collection messages.
 
-## Planned foundation
+## Run locally
 
-- Responsive dashboard
-- Customer and receivables management
-- Search, filters, and status tracking
-- CSV export
-- Clear separation between demo data and persistent production data
+Open `index.html` in a browser or serve this folder with any static web server.
 
-## Development principles
+## Production requirements
 
-Prioritize privacy, reliable data handling, and low operating costs. Do not collect or store payment credentials; payment processing, if added later, should use a vetted provider.
+Before real customer use, build and test a backend API, managed database, authentication and tenant isolation, server-side validation, audit trail, encryption, backups, privacy/terms and LGPD review, monitoring, and security controls. Payment processing must be separately selected and reviewed.
+
+## Deployment
+
+GitHub Actions performs static-file sanity checks. Production hosting and backend services are not configured.
+
+## Roadmap
+
+1. Validate workflow with fictional data.
+2. Define data model and tenant/security boundaries.
+3. Build backend, authentication, and persistence.
+4. Add reminders and reports after privacy and consent requirements are defined.
+5. Complete security and usability testing before onboarding real businesses.
