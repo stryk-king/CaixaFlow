@@ -39,6 +39,26 @@
       <button class="btn primary" id="createInviteButton" type="button">Gerar convite de vendedor</button>
       <div id="inviteResultBox" hidden class="authresult" style="margin-top:10px"><input id="inviteResult" readonly aria-label="Link de convite"><button id="copyInviteButton" type="button" class="btn">Copiar</button></div>
     </div>
+    <div id="sellerTools" hidden class="authsecondary">
+      <strong>Clientes da sua carteira</strong>
+      <form id="customerCreateForm">
+        <div class="authgrid">
+          <div class="field"><label for="newCustomerName">Nome do cliente</label><input id="newCustomerName" maxlength="160" required></div>
+          <div class="field"><label for="newCustomerPhone">Telefone</label><input id="newCustomerPhone" type="tel" maxlength="30" required></div>
+        </div>
+        <button class="btn" type="submit">Cadastrar cliente</button><p id="customerCreateStatus" class="notice" aria-live="polite"></p>
+      </form>
+      <form id="customerLookupForm" class="authsecondary">
+        <div class="field"><label for="lookupCustomerPhone">Pesquisar cliente por telefone</label><input id="lookupCustomerPhone" type="tel" maxlength="30" required></div>
+        <button class="btn" type="submit">Pesquisar na minha carteira</button><p id="customerLookupResult" class="notice" aria-live="polite"></p>
+      </form>
+      <div class="authsecondary">
+        <strong>Cadastro público de clientes</strong>
+        <p class="notice">Gere seu link individual para compartilhar ou transformar em QR Code. O formulário público só registra nome e telefone.</p>
+        <button class="btn" id="generateRegistrationLink" type="button">Gerar / renovar link público</button>
+        <div id="publicRegistrationUrlBox" class="authresult" hidden style="margin-top:10px"><input id="publicRegistrationUrl" readonly aria-label="Link público de cadastro"><button id="copyRegistrationUrl" class="btn" type="button">Copiar</button></div>
+      </div>
+    </div>
     <div class="authactions"><button id="signOutButton" class="btn" type="button">Sair da conta</button></div>
   </div>
   <p id="authStatus" class="authstatus" role="status" aria-live="polite">Carregando autenticação...</p>
@@ -46,8 +66,19 @@
 <section class="stats"><div class="stat"><small data-i="total">Total a receber</small><strong id="total">—</strong></div><div class="stat"><small data-i="received">Recebido</small><strong id="received">—</strong></div><div class="stat"><small data-i="pending">Em aberto</small><strong id="pending">—</strong></div><div class="stat"><small data-i="overdue">Vencido</small><strong id="overdue">—</strong></div></section>
 <div class="layout"><section class="panel"><h2 data-i="new">Nova cobrança</h2><form id="form"><div class="field"><label data-i="customer">Cliente</label><input id="customer" maxlength="80" required placeholder="Nome do cliente"></div><div class="field"><label data-i="phone">Telefone (opcional)</label><input id="phone" type="tel" maxlength="30" autocomplete="tel" placeholder="+55 21 99999-9999"></div><p class="notice" data-i="customerMatchHint">O telefone identifica o mesmo cliente para novas cobranças. Sem telefone, um novo perfil será criado.</p><div class="formgrid"><div class="field"><label data-i="amount">Valor</label><input id="amount" type="number" min="0.01" max="999999999" step="0.01" required placeholder="0,00"></div><div class="field"><label data-i="currency">Moeda</label><select id="currency"><option>BRL</option><option>USD</option></select></div><div class="field full"><label data-i="due">Vencimento</label><input id="due" type="date" required></div></div><button class="btn primary" style="width:100%" data-i="add">Adicionar cobrança</button><div class="toast" id="toast" aria-live="polite"></div></form><button class="btn" id="reset" style="width:100%;margin-top:6px" data-i="reset">Restaurar dados de demonstração</button></section>
 <section class="panel"><h2 data-i="list">Cobranças</h2><div class="toolbar"><input id="search" type="search" placeholder="Buscar cliente…"><select id="filter"><option value="all">Todos os status</option><option value="pending">Em aberto</option><option value="paid">Recebidos</option><option value="late">Vencidos</option><option value="cancelled">Canceladas</option></select><button class="btn" id="export" data-i="csv">Exportar CSV</button></div><div class="tablewrap"><table><thead><tr><th data-i="thCustomer">Cliente</th><th data-i="thDue">Vencimento</th><th data-i="thAmount">Valor</th><th data-i="thStatus">Status</th><th data-i="thActions">Ações</th></tr></thead><tbody id="rows"></tbody></table></div><div class="empty" id="empty" hidden data-i="empty">Nenhuma cobrança encontrada.</div></section></div>
+<section class="panel authpanel" id="publicRegistrationPanel" hidden>
+  <h2>Cadastro de cliente</h2>
+  <p class="notice">Preencha seus dados para entrar na carteira do vendedor que compartilhou este link.</p>
+  <form id="publicRegistrationForm">
+    <div class="field"><label for="publicCustomerName">Nome completo</label><input id="publicCustomerName" maxlength="160" required autocomplete="name"></div>
+    <div class="field"><label for="publicCustomerPhone">Telefone</label><input id="publicCustomerPhone" type="tel" maxlength="30" required autocomplete="tel" placeholder="DDD + número"></div>
+    <button class="btn primary" type="submit">Enviar cadastro</button>
+  </form>
+  <p id="publicRegistrationStatus" class="authstatus" role="status" aria-live="polite"></p>
+</section>
 <p class="notice" id="notice" data-i="notice">Aviso: esta versão é um protótipo local. Os dados ficam no armazenamento deste navegador e não são sincronizados, criptografados por um serviço próprio nem enviados para um servidor. Não use dados financeiros reais ou sensíveis. Valores em moedas diferentes não são somados entre si.</p></div>
 <script src="/auth.js"></script>
+<script src="/public-registration.js"></script>
 <script>
 const seed=[{id:1,customer:"Studio Aurora",amount:850,currency:"BRL",due:"2026-12-12",paid:false},{id:2,customer:"Marcos Lima",amount:320,currency:"BRL",due:"2026-12-23",paid:false},{id:3,customer:"Northwind Design",amount:120,currency:"USD",due:"2026-12-05",paid:true}];let items;try{items=JSON.parse(localStorage.getItem("caixaflow-items"))||seed}catch{items=seed}let en=false,appMode="demo",apiBusy=false,editingId=null;
 const t={pt:{title:"Recebíveis sob controle.",intro:"Saiba quem precisa pagar, o que já entrou e o que merece atenção.",demo:"MODO DEMONSTRAÇÃO · dados salvos neste navegador",total:"Total a receber",received:"Recebido",pending:"Em aberto",overdue:"Vencido",new:"Nova cobrança",customer:"Cliente",phone:"Telefone (opcional)",customerMatchHint:"O telefone identifica o mesmo cliente para novas cobranças. Sem telefone, um novo perfil será criado.",amount:"Valor",currency:"Moeda",due:"Vencimento",add:"Adicionar cobrança",reset:"Restaurar dados de demonstração",list:"Cobranças",csv:"Exportar CSV",thCustomer:"Cliente",thDue:"Vencimento",thAmount:"Valor",thStatus:"Status",thActions:"Ações",empty:"Nenhuma cobrança encontrada.",notice:"Aviso: esta versão é um protótipo local. Os dados ficam no armazenamento deste navegador e não são sincronizados, criptografados por um serviço próprio nem enviados para um servidor. Não use dados financeiros reais ou sensíveis. Valores em moedas diferentes não são somados entre si.",search:"Buscar cliente…",all:"Todos os status",open:"Em aberto",paid:"Recebido",late:"Vencido",cancelled:"Cancelada",cancel:"Cancelar",confirmCancel:"Cancelar esta cobrança? Ela sairá dos totais, mas ficará preservada no histórico.",reactivate:"Reativar",mark:"Marcar recebido",reopen:"Reabrir",edit:"Editar",cancelEdit:"Cancelar edição",updated:"Cobrança atualizada.",delete:"Excluir",saved:"Cobrança adicionada.",resetDone:"Dados de demonstração restaurados.",required:"Preencha os campos corretamente."},en:{title:"Receivables, under control.",intro:"See who owes you, what has come in, and what needs attention.",demo:"DEMO MODE · data stored in this browser",total:"Total receivable",received:"Received",pending:"Outstanding",overdue:"Overdue",new:"New invoice",customer:"Customer",phone:"Phone (optional)",customerMatchHint:"Phone identifies the same customer for new receivables. Without a phone number, a new profile is created.",amount:"Amount",currency:"Currency",due:"Due date",add:"Add receivable",reset:"Restore demo data",list:"Receivables",csv:"Export CSV",thCustomer:"Customer",thDue:"Due date",thAmount:"Amount",thStatus:"Status",thActions:"Actions",empty:"No receivables found.",notice:"Notice: this version is a local prototype. Data stays in this browser and is not synced, protected by a dedicated service, or sent to a server. Do not use real or sensitive financial data. Different currencies are not added together.",search:"Search customer…",all:"All statuses",open:"Outstanding",paid:"Received",late:"Overdue",cancelled:"Cancelled",cancel:"Cancel",confirmCancel:"Cancel this receivable? It will be removed from totals but preserved in history.",reactivate:"Reactivate",mark:"Mark received",reopen:"Reopen",edit:"Edit",cancelEdit:"Cancel edit",updated:"Receivable updated.",delete:"Delete",saved:"Receivable added.",resetDone:"Demo data restored.",required:"Please complete all fields correctly."}};
