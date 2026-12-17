@@ -52,6 +52,7 @@
     $("#authLoggedOut").hidden = loggedIn; $("#authLoggedIn").hidden = !loggedIn;
     $("#authIdentity").textContent = account?.email || "Conta autenticada";
     $("#adminTools").hidden = account?.role !== "platform_admin";
+    $("#sellerTools").hidden = account?.role !== "seller";
     $("#acceptInviteBox").hidden = account?.role !== "unprovisioned";
     $("#authRole").textContent = account?.role === "platform_admin" ? "Administrador da plataforma"
       : account?.role === "seller" ? "Vendedor · carteira individual"
@@ -147,7 +148,14 @@
     } catch (error) { showStatus(error.message, true); }
   }
   async function init() {
-    const incoming = new URLSearchParams(location.search).get("invite");
+    const params = new URLSearchParams(location.search);
+    const registrationToken = params.get("cadastro");
+    if (registrationToken) {
+      $("#authPanel").hidden = true; document.querySelector(".hero").hidden = true;
+      document.querySelector(".stats").hidden = true; document.querySelector(".layout").hidden = true;
+      document.querySelector("#notice").hidden = true; return;
+    }
+    const incoming = params.get("invite");
     if (incoming && /^[a-fA-F0-9]{64}$/.test(incoming)) sessionStorage.setItem(INVITE, incoming);
     readSession();
     $("#loginForm").addEventListener("submit", async e => { e.preventDefault(); try { showStatus("Entrando..."); await passwordLogin(); } catch (error) { showStatus(error.message, true); } });
@@ -156,6 +164,34 @@
     $("#acceptInviteButton").addEventListener("click", acceptInvite);
     $("#signOutButton").addEventListener("click", signOut);
     $("#createInviteButton").addEventListener("click", createInvite);
+    $("#customerCreateForm").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      try {
+        const data = await appRequest("/api/customers", "POST", { name: $("#newCustomerName").value.trim(), phone: $("#newCustomerPhone").value.trim() });
+        $("#customerCreateStatus").textContent = "Cliente cadastrado na sua carteira.";
+        $("#customerCreateForm").reset();
+      } catch (error) { $("#customerCreateStatus").textContent = error.message; }
+    });
+    $("#customerLookupForm").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      try {
+        const phone = $("#lookupCustomerPhone").value.trim();
+        const data = await appRequest("/api/customers?phone=" + encodeURIComponent(phone));
+        $("#customerLookupResult").textContent = data.customer ? data.customer.display_name + " · " + data.customer.phone : "Cliente não encontrado nesta carteira.";
+      } catch (error) { $("#customerLookupResult").textContent = error.message.includes("404") ? "Cliente não encontrado nesta carteira." : error.message; }
+    });
+    $("#generateRegistrationLink").addEventListener("click", async () => {
+      try {
+        const data = await appRequest("/api/registration-link", "POST", {});
+        $("#publicRegistrationUrl").value = data.url;
+        $("#publicRegistrationUrlBox").hidden = false;
+        showStatus("Link público gerado. Você também pode transformá-lo em QR Code.");
+      } catch (error) { showStatus(error.message, true); }
+    });
+    $("#copyRegistrationUrl").addEventListener("click", async () => {
+      try { await navigator.clipboard.writeText($("#publicRegistrationUrl").value); showStatus("Link de cadastro copiado."); }
+      catch { $("#publicRegistrationUrl").select(); showStatus("Selecione e copie o link manualmente."); }
+    });
     $("#copyInviteButton").addEventListener("click", async () => {
       try { await navigator.clipboard.writeText($("#inviteResult").value); showStatus("Link de convite copiado."); }
       catch { $("#inviteResult").select(); showStatus("Selecione e copie o link manualmente."); }
