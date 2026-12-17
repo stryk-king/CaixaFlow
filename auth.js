@@ -68,7 +68,6 @@
     } else if (account.role === "platform_admin") showStatus("Acesso administrativo confirmado. Esta conta não possui carteira de vendedor.");
     else if (account.role === "seller") showStatus("Carteira individual carregada. Seus clientes e cobranças ficam separados dos demais vendedores.");
     renderAccount();
-    window.dispatchEvent(new CustomEvent("caixaflow:auth-changed", { detail: account }));
     return account;
   }
   async function acceptInvite() {
@@ -87,6 +86,7 @@
   async function afterSignIn() {
     account = await refreshAccount();
     if (account.role === "unprovisioned" && sessionStorage.getItem(INVITE)) await acceptInvite();
+    else window.dispatchEvent(new CustomEvent("caixaflow:auth-changed", { detail: account }));
   }
   async function passwordLogin() {
     const data = await authRequest("token?grant_type=password", { email: $("#authEmail").value.trim(), password: $("#authPassword").value });
@@ -163,7 +163,6 @@
       params.delete("invite");
       history.replaceState({}, "", location.pathname + (params.toString() ? "?" + params.toString() : "") + location.hash);
     }
-    if (incoming && /^[a-fA-F0-9]{64}$/.test(incoming)) sessionStorage.setItem(INVITE, incoming);
     readSession();
     $("#loginForm").addEventListener("submit", async e => { e.preventDefault(); try { showStatus("Entrando..."); await passwordLogin(); } catch (error) { showStatus(error.message, true); } });
     $("#signupButton").addEventListener("click", async () => { try { showStatus("Criando conta..."); await signUp(); } catch (error) { showStatus(error.message, true); } });
