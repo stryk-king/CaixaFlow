@@ -79,8 +79,8 @@ function normalizeContact(body) {
   const rawEmail = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
   const rawPhone = typeof body.phone === "string" ? body.phone.trim() : "";
   const email = rawEmail || null;
-  const phone = rawPhone ? rawPhone.replace(/\\D/g, "") : null;
-  if ((email && (email.length > 254 || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email))) ||
+  const phone = rawPhone ? rawPhone.replace(/\D/g, "") : null;
+  if ((email && (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))) ||
       (rawPhone && (rawPhone.length > 30 || !phone || phone.length < 8 || phone.length > 20))) return null;
   return { email, phone };
 }
