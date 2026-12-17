@@ -2,7 +2,7 @@
 
 ## Current state
 
-The public Pages interface is still a browser-local demo. The D1 database `caixaflow-db` has been created, the `DB` binding has been configured, the initial schema has been applied and verified, and a Cloudflare Access application plus `ACCESS_ISSUER` / `ACCESS_AUD` production variables have been configured by the owner. The API source in `functions/api/receivables.js` remains a fail-closed backend foundation; it is **not yet a usable production SaaS**. The deployment workflow now explicitly copies `functions/` into the Pages upload directory so the Pages Function is included. The browser interface has not yet been switched to the API. Until deployment, authentication, API integration and end-to-end tests are verified, do not enter real customer or financial data.
+The public Pages interface is still a browser-local demo. The D1 database `caixaflow-db` has been created, the `DB` binding has been configured, the initial schema has been applied and verified, and a Cloudflare Access application plus `ACCESS_ISSUER` / `ACCESS_AUD` production variables have been configured by the owner. The API source in `functions/api/receivables.js` remains a fail-closed backend foundation; it is **not yet a usable production SaaS**. The deployment workflow now explicitly copies `functions/` into the Pages upload directory so the Pages Function is included. The browser interface now attempts to load and mutate receivables through the API after Access authentication; unauthenticated visitors remain in local demo mode. The post-login callback redirects to the app before API JWT validation, and the API still requires a verified Access JWT for all data. Until deployment, authentication, API integration and end-to-end tests are verified, do not enter real customer or financial data.
 
 ## Required Cloudflare resources
 
@@ -26,7 +26,7 @@ The Access application must issue JWTs with the configured issuer and audience. 
 
 ## Still required before launch
 
-- Connect the browser interface to this API and remove the demo/localStorage data path for authenticated production mode.
+- Verify end-to-end Access login and JWT delivery on the production hostname; verify authenticated GET/POST/PATCH and tenant isolation before real data.
 - Add account onboarding and a reviewed process for inviting additional workspace members.
 - Add rate limiting and abuse monitoring at the edge.
 - Add tenant-isolation, authorization, CSRF, migration and API integration tests.
