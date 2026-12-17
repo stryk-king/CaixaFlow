@@ -34,12 +34,25 @@ jobs:
       - name: Install Wrangler
         run: npm install --global wrangler
 
-      - name: Create Pages project if needed
+      - name: Ensure Cloudflare Pages project exists
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          PROJECT_NAME: caixaflow
         run: |
-          wrangler pages project create caixaflow --production-branch main || true
+          set -euo pipefail
+          api="https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}/pages/projects"
+          projects="$(curl --fail-with-body --silent --show-error \
+            -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" \
+            "${api}")"
+          if echo "${projects}" | jq -e --arg name "${PROJECT_NAME}" '.result[] | select(.name == $name)' >/dev/null; then
+            echo "Cloudflare Pages project already exists."
+          else
+            curl --fail-with-body --silent --show-error -X POST "${api}" \
+              -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" \
+              -H "Content-Type: application/json" \
+              --data "{\"name\":\"\${PROJECT_NAME}\",\"production_branch\":\"main\"}"
+          fi
 
       - name: Deploy to Cloudflare Pages
         env:
