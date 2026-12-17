@@ -53,7 +53,8 @@ jobs:
           if echo "${body}" | jq -e --arg name "${PROJECT_NAME}" '.result[] | select(.name == $name)' >/dev/null; then
             echo "Cloudflare Pages project already exists."
           else
-            create_response="$(curl --silent --show-error --write-out '\n%{http_code}' -X POST "${api}" -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" -H "Content-Type: application/json" --data "{\\"name\\":\\"\${PROJECT_NAME}\\",\\"production_branch\\":\\"main\\"}")"
+            payload="$(jq -n --arg name "${PROJECT_NAME}" '{name: $name, production_branch: "main"}')" 
+            create_response="$(curl --silent --show-error --write-out '\n%{http_code}' -X POST "${api}" -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" -H "Content-Type: application/json" --data "${payload}")"
             create_code="${create_response##*$'\n'}"
             create_body="${create_response%$'\n'*}"
             if [ "${create_code}" -lt 200 ] || [ "${create_code}" -ge 300 ]; then
