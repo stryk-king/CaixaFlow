@@ -21,6 +21,7 @@ export async function onRequest({ request, env }) {
   try { seller = await getSellerContext(env.DB, user, env); }
   catch (error) { console.error("CaixaFlow seller authorization failed", error); return json({ error: "Could not authorize seller workspace." }, 500); }
   if (!seller) return json({ error: "An active seller account is required." }, 403);
+  if (!["active", "trialing"].includes(seller.account.subscription_status)) return json({ error: "A subscription in active or trialing status is required." }, 402);
   const workspaceId = seller.workspace.id;
 
   if (method === "GET") {
