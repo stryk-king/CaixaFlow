@@ -10,7 +10,7 @@ The public Pages site is still a browser-local demo. The API source in `function
 2. Apply `migrations/0001_initial.sql` to that database.
 3. Open Workers & Pages → Pages → `caixaflow` → Settings → Bindings.
 4. Add a D1 database binding with variable name `DB` and select `caixaflow-db`. Configure both Production and Preview only if preview data is isolated from production.
-5. Create a Cloudflare Access self-hosted application protecting the exact `caixaflow-35g.pages.dev` hostname. Default-deny access and allow only the intended users. Do not create a public allow-all policy.
+5. Create a Cloudflare Access self-hosted application protecting the exact `caixaflow-35g.pages.dev/api/*` path. Default-deny access and allow only the intended users. Keep the public demo page separate; do not create a public allow-all policy.
 6. In Pages → Settings → Variables and Secrets, set:
    - `ACCESS_ISSUER`: the exact Access team issuer URL, e.g. `https://<team-name>.cloudflareaccess.com`.
    - `ACCESS_AUD`: the audience tag for the Access application.
